@@ -1,0 +1,236 @@
+/*
+ * Performance tiers keep short opacity/transform feedback and navigation damping.
+ * Expensive effects are scoped here instead of changing the motion preference.
+ */
+
+/* Avoid a viewport-sized old/new page capture; named navigation stays eligible. */
+html:is([data-performance='balanced'], [data-performance='lite']) {
+  view-transition-name: none;
+}
+
+/* Static cover images need no continuously resampled, oversized camera layer. */
+html:is([data-performance='balanced'], [data-performance='lite']) .home-hero__background > .media-frame__image,
+html:is([data-performance='balanced'], [data-performance='lite']) .home-hero__poster img,
+html:is([data-performance='balanced'], [data-performance='lite']) .page-banner[data-media-state='ready'] .media-background__image {
+  animation: none;
+  transform: none;
+}
+
+/*
+ * These surfaces sit over changing video. Removing background sampling avoids
+ * repeating a blur/saturation pass for every decoded frame. Their rounded
+ * outlines, highlight gradients and translucent colour layers remain in place.
+ */
+html:is([data-performance='balanced'], [data-performance='lite']) :is(
+  .home-hero__link,
+  .home-hero__arrow,
+  .home-hero__pause,
+  .home-film__selector,
+  .home-film__recovery,
+  .page-banner__video-status,
+  .page-banner__video-retry
+) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html:is([data-performance='balanced'], [data-performance='lite']) :is(
+  .home-hero__arrow,
+  .home-hero__pause,
+  .home-film__selector
+):where(:not(:hover, :focus-visible, :active)) {
+  background-color: rgb(11 18 26 / .56);
+}
+
+html:is([data-performance='balanced'], [data-performance='lite']) .home-film__action .home-hero__link {
+  background-color: rgb(11 25 44 / .58);
+}
+
+html:is([data-performance='balanced'], [data-performance='lite']) .home-film__recovery {
+  background-color: rgb(11 18 26 / .82);
+}
+
+html:is([data-performance='balanced'], [data-performance='lite']) :is(
+  .page-banner__video-status,
+  .page-banner__video-retry
+):where(:not(:hover, :focus-visible, :active)) {
+  background-color: rgb(16 32 43 / .78);
+}
+
+@media (min-width: 901px) {
+  /* Keep a small frosted navigation surface; reduce its sampling radius. */
+  html[data-performance='balanced'] .chrome-nav__dropdown {
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  /* The lowest tier uses the existing glass tint without background sampling. */
+  html[data-performance='lite'] .chrome-nav__dropdown {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgb(251 253 255 / .97);
+  }
+
+  html[data-performance='lite'] .chrome-header--transparent .chrome-nav__dropdown {
+    background-color: rgb(13 32 48 / .94);
+  }
+
+  /*
+   * Shadow interpolation repaints the menu each frame. Keep a static, smaller
+   * shadow and the original opacity/transform timing, including dismissal delay.
+   */
+  html:is([data-performance='balanced'], [data-performance='lite']) .chrome-nav__dropdown {
+    box-shadow: 0 12px 28px #0823331a, inset 0 1px 0 #ffffff80;
+  }
+
+  html:is([data-performance='balanced'], [data-performance='lite']) .chrome-header--transparent .chrome-nav__dropdown {
+    box-shadow: 0 12px 28px #00000024, inset 0 1px 0 #ffffff0d;
+  }
+
+  html:is([data-performance='balanced'], [data-performance='lite'])[data-motion='full'] .chrome-nav__dropdown {
+    transition: opacity var(--duration-fast) var(--ease),
+      transform var(--duration) var(--ease),
+      background-color var(--duration) var(--ease),
+      color var(--duration) var(--ease),
+      border-color var(--duration) var(--ease),
+      visibility 0s var(--duration);
+  }
+
+  html:is([data-performance='balanced'], [data-performance='lite'])[data-motion='full'] .chrome-nav__item[data-hovered='true'] .chrome-nav__dropdown,
+  html:is([data-performance='balanced'], [data-performance='lite'])[data-motion='full'] .chrome-nav:not([data-pointer='true']) .chrome-nav__item:focus-within .chrome-nav__dropdown {
+    transition-delay: 0s;
+  }
+}
+
+/* The header's colour still follows its state without animating its shadow. */
+html:is([data-performance='balanced'], [data-performance='lite'])[data-motion='full'] .chrome-header {
+  transition: background-color var(--duration) var(--ease), color var(--duration) var(--ease);
+}
+
+/*
+ * Shorter fullscreen crossfades reduce simultaneous old/new layer blending.
+ * Video playback remains controlled by React; CSS never pretends to pause it.
+ */
+html[data-performance='lite'][data-motion='full'] .home-hero.home-film-hero {
+  --home-film-crossfade: 320ms;
+}
+
+html[data-performance='lite'][data-motion='full'] :is(.page-banner__video, .page-banner__video-veil) {
+  transition-duration: 320ms;
+}
+
+/* Keep card copy/overlay reveals; omit the secondary large-image zoom in lite. */
+html[data-performance='lite'] .home-business .home-service {
+  transition-property: opacity, transform;
+  transition-duration: 200ms;
+}
+
+html[data-performance='lite'] .home-service__content {
+  transition-duration: 240ms;
+}
+
+html[data-performance='lite'] .home-service__details {
+  transition-duration: 160ms, 240ms, 0s;
+}
+
+html[data-performance='lite'] .home-service::after,
+html[data-performance='lite'] .home-service__cue {
+  transition-duration: 180ms;
+}
+
+html[data-performance='lite'] .home-service__image,
+html[data-performance='lite'] .home-service:is(:hover, :focus-within) .home-service__image,
+html[data-performance='lite'] .home-case__image img,
+html[data-performance='lite'] .home-case:is(:hover, :focus-visible, :active) img {
+  transform: none;
+}
+
+/* The scroll affordance remains visible without an endless decorative loop. */
+html[data-performance='lite'] .home-hero__mouse::after {
+  animation: none;
+  opacity: .8;
+  transform: none;
+}
+
+/*
+ * Pausing the platform belt alone would leave four cards outside its viewport.
+ * A full-width grid gives both four-item groups their natural content height.
+ */
+html[data-performance='lite'] .home-platform-track {
+  overflow: visible;
+}
+
+html[data-performance='lite'] .home-platform-track__belt {
+  width: 100%;
+  transform: none;
+}
+
+html[data-performance='lite'] .home-platform-track__group {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  width: 100%;
+  padding-right: 0;
+}
+
+html[data-performance='lite'] .home-platform-track__duplicate {
+  display: none;
+}
+
+html[data-performance='lite'] .home-platform {
+  width: auto;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 12px;
+  padding-inline: 16px;
+}
+
+html[data-performance='lite'] .home-platform__arrow {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  html[data-performance='lite'] .home-platform-tracks {
+    gap: 0;
+  }
+
+  html[data-performance='lite'] .home-platform-track {
+    padding: 0;
+  }
+
+  html[data-performance='lite'] .home-platform-track__group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 30px;
+  }
+
+  html[data-performance='lite'] .home-platform {
+    grid-template-columns: 35px minmax(0, 1fr);
+    gap: 13px;
+    padding: 27px 0;
+    border-top: 0;
+    background: transparent;
+  }
+
+  html[data-performance='lite'] .home-platform-track:first-child .home-platform:nth-child(-n+2) {
+    border-top: 2px solid var(--brand);
+  }
+}
+
+@media (max-width: 600px) {
+  html[data-performance='lite'] .home-platform-track__group {
+    grid-template-columns: 1fr;
+  }
+
+  html[data-performance='lite'] .home-platform {
+    grid-template-columns: 40px minmax(0, 1fr) 20px;
+    gap: 15px;
+    padding: 25px 0;
+  }
+
+  html[data-performance='lite'] .home-platform-track:first-child .home-platform:nth-child(2) {
+    border-top: 0;
+  }
+
+  html[data-performance='lite'] .home-platform__arrow {
+    display: block;
+  }
+}

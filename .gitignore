@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.local/
+output/
+test-results/
+playwright-report/
+coverage/
+tests/
+test-assets/
+*.test.*
+*.spec.*
+.env
+.env.local
+.env.*
+!.env.example
+*.log
