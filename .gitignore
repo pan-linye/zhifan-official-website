@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .local/
+.data/
 output/
 test-results/
 playwright-report/

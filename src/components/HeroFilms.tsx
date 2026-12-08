@@ -199,8 +199,30 @@ export function HeroFilms({ hidden }: { hidden: boolean }) {
 
   useEffect(() => {
     runtime.current.alive = true;
-    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.01 });
-    if (root.current) observer.observe(root.current);
+    const header = document.querySelector('header.chrome-header');
+    let observer: IntersectionObserver | undefined;
+    let headerHeight = -1;
+    const observeVisibleArea = () => {
+      const height = Math.ceil(header?.getBoundingClientRect().height || 0);
+      if (height === headerHeight) return;
+      headerHeight = height;
+      observer?.disconnect();
+      observer = new IntersectionObserver(([entry]) => {
+        // A strip behind the fixed header is not visible content. Ignore the
+        // threshold's tiny boundary strip too, including edge-only intersections.
+        const visible = entry.isIntersecting && entry.intersectionRatio >= 0.01;
+        if (!visible) {
+          allowed.current = false;
+          videos.current.forEach((video) => video?.pause());
+        }
+        setInView(visible);
+      }, { threshold: 0.01, rootMargin: `-${height}px 0px 0px 0px` });
+      if (root.current) observer.observe(root.current);
+    };
+    const headerResize = new ResizeObserver(observeVisibleArea);
+    if (header) headerResize.observe(header);
+    window.addEventListener('resize', observeVisibleArea);
+    observeVisibleArea();
     const leave = () => {
       allowed.current = false;
       cancelPending();
@@ -216,7 +238,9 @@ export function HeroFilms({ hidden }: { hidden: boolean }) {
       runtime.current.alive = false;
       cancelPending();
       videos.current.forEach((_, index) => releaseVideo(index));
-      observer.disconnect();
+      observer?.disconnect();
+      headerResize.disconnect();
+      window.removeEventListener('resize', observeVisibleArea);
       window.removeEventListener('pagehide', leave);
       window.removeEventListener('pageshow', enter);
       document.removeEventListener('visibilitychange', visibility);

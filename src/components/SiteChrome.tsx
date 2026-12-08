@@ -24,7 +24,6 @@ function Icon({ name }: { name: IconName }) {
 const aboutLinks = [
   { title: '公司介绍', href: '/about.html' },
   { title: '发展节点', href: '/history.html' },
-  { title: '荣誉资质', href: '/honor.html' },
   { title: '新闻动态', href: '/news.html' },
   { title: '生态合作', href: '/hzhb.html' },
 ];
@@ -66,7 +65,7 @@ export function Header({ isHome }: { isHome: boolean }) {
   const path = window.location.pathname;
   const activeService = services.find((item) => item.href === path)?.id || serviceAliases[path]?.category;
   const activeCase = caseStudies.some((project) => project.href === path) || path.startsWith('/products_dt/') || path.startsWith('/pro_d/');
-  const legacyAbout = path === '/honor.html' || path === '/news.html' || path === '/history.html' || path === '/development.html' || path === '/hzhb.html' || path.startsWith('/news_dt/');
+  const legacyAbout = path === '/news.html' || path === '/history.html' || path === '/development.html' || path === '/hzhb.html' || path.startsWith('/news_dt/');
 
   useLayoutEffect(() => {
     const business = isHome ? document.getElementById('home-business') : document.querySelector('.page-banner');

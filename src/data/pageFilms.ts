@@ -16,7 +16,7 @@ const filmByKey: Record<PageFilmKey, PageFilm> = {
   company: { ...heroFilms[2], key: 'company', title: '向同一个远方' },
 };
 
-const companyPaths = new Set(['/about.html', '/history.html', '/development.html', '/honor.html', '/news.html', '/hzhb.html', '/contact.html', '/rczp.html', '/message.html']);
+const companyPaths = new Set(['/about.html', '/history.html', '/development.html', '/news.html', '/hzhb.html', '/contact.html', '/rczp.html', '/message.html']);
 
 export function getPageFilm(path: string): PageFilm | undefined {
   if (path === businessPageHref) return filmByKey.ai;

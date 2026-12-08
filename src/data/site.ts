@@ -8,7 +8,7 @@ export const company = {
   name: '海南智帆科技有限责任公司', shortName: '智帆科技', english: 'ZHIFAN TECHNOLOGY',
   tagline: 'AI 视听全产业链服务商',
   vision: '让每一个有创意的人，都能用 AI 讲出自己的故事。',
-  location: '中国 · 海南', phone: '', secondPhone: '', administrativePhone: '', address: '',
+  location: '中国 · 海南', email: 'admin@xishengai.com', phone: '', secondPhone: '', administrativePhone: '', address: '',
   summary: '扎根海南自贸港，围绕人才培训、内容生产、技术研发、全球发行与产业生态，构建 AI 视听内容的一体化服务体系。以完整业务体系、自研平台矩阵和智帆出海产业联盟，连接创作者、院校、企业与全球内容市场。',
 };
 export const services: Service[] = [

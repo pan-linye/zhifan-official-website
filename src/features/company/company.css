@@ -48,27 +48,6 @@
 .company-history-list h3 small { font-size: 16px; margin-left: 6px; }
 .company-history-list li::before { position: absolute; content: ''; top: 27px; left: -30px; width: 9px; height: 9px; background: #fff; border-radius: 50%; }
 .company-history-list li p { margin: 0; font-size: 16px; color: #ffffffe0; line-height: 1.9; }
-.company-honors { padding-block: 80px 90px; max-width: 1400px; }
-.company-honor-intro { max-width: 1200px; margin: 0 auto 40px; text-align: center; color: #666; font-size: 16px; line-height: 2; }
-.company-honor-intro p { margin: 0 0 12px; }
-.company-honor-section-title { font-size: 26px; text-align: center; font-weight: 400; margin: 50px 0 35px; }
-.company-honor-featured { display: block; padding: 0; background: transparent; width: 100%; }
-.company-honor-featured img { width: 100%; height: auto; }
-.company-honor-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 38px 28px; }
-.company-honor-carousel { grid-auto-flow: column; grid-auto-columns: calc((100% - 84px)/4); grid-template-columns: none; overflow-x: auto; scrollbar-width: thin; padding-bottom: 12px; scroll-snap-type: x proximity; }
-.company-honor-carousel > .company-honor { scroll-snap-align: start; }
-.company-gallery-controls { display: flex; gap: 12px; justify-content: center; margin-top: 22px; }
-.company-gallery-controls button { color: #888; background: #fafafa; border: 1px solid #eee; width: 44px; height: 36px; font-size: 20px; }
-.company-gallery-controls button:hover { color: var(--brand); }
-.company-honor { position: relative; text-align: center; background: transparent; padding: 0; min-width: 0; }
-.company-honor-image { aspect-ratio: 4/3; padding: 18px; display: flex; align-items: center; justify-content: center; background: #f7f7f7; overflow: hidden; }
-.company-honor-image img { width: 100%; height: 100%; object-fit: contain; transition: opacity var(--duration) var(--ease), transform var(--duration) var(--ease); }
-.company-honor:hover .company-honor-image img { transform: scale(1.04); }
-.company-honor > span:not(.company-honor-zoom) { display: block; font-size: 15px; line-height: 1.65; padding: 18px 8px 0; }
-.company-honor-zoom { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; background: #fff; color: #777; border-radius: 50%; display: grid; place-items: center; font-size: 20px; }
-.company-honor-text { text-align: center; padding: 36px 20px; background: #fafafa; border-bottom: 1px solid #e7e7e7; }
-.company-honor-text > span { color: #bd9a64; font-size: 36px; }
-.company-honor-text p { line-height: 1.7; font-size: 15px; margin-bottom: 0; }
 .company-outline-link { display: flex; align-items: center; justify-content: space-between; gap: 28px; border: 1px solid #d9d9d9; padding: 15px 24px; width: fit-content; min-height: 52px; font-size: 15px; transition: color var(--duration-fast,160ms) var(--ease), border-color var(--duration-fast,160ms) var(--ease), background-color var(--duration-fast,160ms) var(--ease), transform var(--duration-fast,160ms) var(--ease); }
 .company-outline-link:hover, .company-outline-link:focus-visible { color: var(--brand); border-color: var(--brand); background-color: #f2fbfe; }
 .company-outline-link:active { transform: translateY(1px); }
@@ -77,11 +56,6 @@
 .company-outline-link:active > span, .company-primary:active > span, .company-platform-list a:active > span { transform: translateX(1px); }
 .company-download:hover > span, .company-download:focus-visible > span { transform: translateY(2px); }
 .company-download:active > span { transform: translateY(1px); }
-.company-honors > .company-outline-link { margin: 45px auto 0; min-width: 190px; }
-.company-lightbox { padding: 48px 20px 20px; border: 0; background: #fff; max-width: min(1000px,92vw); max-height: 92vh; overflow: auto; }
-.company-lightbox::backdrop { background: #0c1628d9; }
-.company-lightbox > img { max-height: 77vh; width: auto; max-width: 100%; margin: auto; object-fit: contain; }
-.company-lightbox-close { position: absolute; right: 8px; top: 3px; font-size: 32px; height: 40px; width: 40px; background: #fff; color: #333; }
 .company-partners { padding-block: 80px 100px; max-width: 1400px; }
 .company-partner-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); border-left: 1px solid #ededed; border-top: 1px solid #ededed; }
 .company-partner-grid > div { aspect-ratio: 1.8; display: grid; place-items: center; border-right: 1px solid #ededed; border-bottom: 1px solid #ededed; padding: 22px; }
@@ -142,6 +116,7 @@
 .company-message .company-heading { margin-bottom: 25px; }
 .company-message-lead { text-align: center; font-size: 16px; color: #666; margin: 0 0 12px; line-height: 1.8; }
 .company-form-notice { text-align: center; font-size: 13px; line-height: 1.8; margin: 0 0 42px; color: #929292; }
+.company-form-honeypot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
 .company-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 30px; }
 .company-field { min-width: 0; }
 .company-field-wide { grid-column: 1/-1; }
@@ -160,10 +135,16 @@
 .company-feedback-accessible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .company-feedback-copy { grid-area: 1 / 1; opacity: 0; transform: translateY(3px); transition: opacity var(--duration-fast,160ms) var(--ease), transform var(--duration-fast,160ms) var(--ease); }
 .company-feedback-copy[data-visible='true'] { opacity: 1; transform: none; }
-.company-form-actions { display: flex; gap: 24px; justify-content: center; align-items: center; margin-top: 32px; }
+.company-form-actions { display: flex; flex-wrap: wrap; gap: 16px 24px; justify-content: center; align-items: center; margin-top: 32px; }
 .company-primary { display: inline-flex; justify-content: space-between; align-items: center; gap: 32px; background: var(--brand-dark); color: #fff; min-width: 220px; padding: 17px 25px; font-size: 16px; transition: background-color var(--duration-fast,160ms) var(--ease), transform var(--duration-fast,160ms) var(--ease); }
 .company-primary:hover, .company-primary:focus-visible { background: var(--brand-pressed); }
 .company-primary:active { transform: translateY(1px); }
+.company-primary:disabled { cursor: default; background: var(--brand-dark); opacity: .72; transform: none; }
+.company-send > span:last-child { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 18px; }
+.company-send-spinner { border: 2px solid #ffffff45; border-top-color: #fff; border-radius: 50%; animation: company-send-spin .8s linear infinite; }
+.company-form[aria-busy='true'] .company-field input, .company-form[aria-busy='true'] .company-field textarea { color: #777; background: #f9fbfc; }
+.company-download:disabled { opacity: .4; }
+@keyframes company-send-spin { to { transform: rotate(360deg); } }
 .company-clear { background: transparent; padding: 17px 12px; font-size: 14px; color: #888; transition: color var(--duration-fast,160ms) var(--ease), opacity var(--duration-fast,160ms) var(--ease), transform var(--duration-fast,160ms) var(--ease); }
 .company-clear:enabled:hover, .company-clear:focus-visible { color: #333; }
 .company-clear:enabled:active { transform: translateY(1px); }
@@ -203,8 +184,6 @@
   .company-about-copy .company-heading h2 { font-size: 21px; }
   .company-about-copy > p { font-size: 14px; }
   .company-heading > p { font-size: 30px; }
-  .company-honor-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 28px 20px; }
-  .company-honor-carousel { grid-template-columns: none; grid-auto-columns: calc((100% - 40px)/3); }
   .company-partner-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
   .company-contact { gap: 35px; grid-template-columns: minmax(0,1fr) 180px; }
   .company-contact .company-phone { font-size: 23px; }
@@ -238,15 +217,7 @@
   .company-history-list li::before { left: -22px; }
   .company-history-list h3 { font-size: 30px; }
   .company-history-list li p { font-size: 14px; }
-  .company-honors, .company-partners { padding-block: 45px 55px; }
-  .company-honor-intro { font-size: 14px; text-align: justify; }
-  .company-honor-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 16px; }
-  .company-honor-image { padding: 10px; }
-  .company-honor > span:not(.company-honor-zoom) { font-size: 13px; padding: 12px 0 0; }
-  .company-honor-section-title { font-size: 23px; margin-block: 35px 25px; }
-  .company-honor-carousel { grid-template-columns: none; grid-auto-columns: calc((100% - 16px)/2); }
-  .company-honor-text { padding: 24px 15px; }
-  .company-honor-text p { font-size: 13px; }
+  .company-partners { padding-block: 45px 55px; }
   .company-partner-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .company-partner-grid > div { padding: 12px; }
   .company-news { padding-block: 12px 50px; }

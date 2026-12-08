@@ -1,2 +1,17 @@
-// 企业介绍未提供可公开新闻稿；旧参考站新闻正文已移除。
-export const newsArticles = [] as const;
+export interface CompanyNewsArticle {
+  id: string;
+  title: string;
+  date: string;
+  source: string;
+  category: string;
+  scope: 'company' | 'industry';
+  summary: string;
+  body?: string;
+  url: string;
+  cover?: string;
+  format?: 'video';
+}
+
+export function companyNewsHref(id: string) {
+  return `/news_dt/${encodeURIComponent(id)}.html`;
+}

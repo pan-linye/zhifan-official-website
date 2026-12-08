@@ -5,7 +5,6 @@ export const introduction = company.summary;
 export const companyTabs = [
   { title: '关于我们', href: '/about.html', key: 'about' },
   { title: '发展节点', href: '/history.html', key: 'history' },
-  { title: '荣誉资质', href: '/honor.html', key: 'honor' },
   { title: '新闻动态', href: '/news.html', key: 'news' },
   { title: '生态合作', href: '/hzhb.html', key: 'partners' },
 ];

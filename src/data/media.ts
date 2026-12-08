@@ -5,6 +5,15 @@ export interface ReferenceCase {
 }
 // 企业知识库图片与授权场景配图；来源记录和参考素材保留在本地归档。
 export const referenceCases: ReferenceCase[] = [];
+// 新闻原文配图按原始比例预留空间，避免裁掉人物、讲台文字与新闻台标。
+export const companyNewsCoverSizes: Record<string, { width: number; height: number }> = {
+  '/company/news-20261208/forum.webp': { width: 1269, height: 711 },
+  '/company/news-20261208/global-gen-z.webp': { width: 1200, height: 750 },
+  '/company/news-20261208/hainan-ai-dramas.webp': { width: 768, height: 432 },
+  '/company/news-20261208/industry-haikou-emerging-careers.webp': { width: 1080, height: 675 },
+  '/company/news-20261208/industry-cctv-ai-employment.webp': { width: 1200, height: 675 },
+  '/company/news-20261208/industry-hainan-ai-industry-base.webp': { width: 1078, height: 674 },
+};
 // 首页影片依次完整播放；顺序由 ended 事件推进，单片不循环。
 export const heroFilms = [
   { title: '流光', english: 'REFRACTION', src: '/company/hero-films/hero-02-refraction.optimized.mp4', efficientSrc: '/company/hero-films/hero-02-refraction.efficient.mp4', poster: '/company/hero-films/hero-02-refraction.poster.jpg' },
