@@ -3,12 +3,25 @@ import { company } from '../../data/site';
 // 企业介绍第 1、3、21—28 页；公共公司与业务信息统一来自 site.ts。
 export const introduction = company.summary;
 export const companyTabs = [
-  { title: '公司介绍', href: '/about.html', key: 'about' },
+  { title: '关于我们', href: '/about.html', key: 'about' },
+  { title: '发展节点', href: '/history.html', key: 'history' },
+  { title: '荣誉资质', href: '/honor.html', key: 'honor' },
+  { title: '新闻动态', href: '/news.html', key: 'news' },
   { title: '生态合作', href: '/hzhb.html', key: 'partners' },
 ];
 export const contactTabs = [
-  { title: '合作联系', href: '/contact.html', key: 'contact' },
+  { title: '联系我们', href: '/contact.html', key: 'contact' },
   { title: '项目需求', href: '/message.html', key: 'message' },
+];
+
+// 企业介绍第 21 页仅提供联盟成立月份，不作为公司成立时间。
+export const milestones = [
+  {
+    date: '2026-10',
+    label: '2026.10',
+    title: '智帆出海产业联盟成立',
+    description: '由智帆牵头，首批 11 家创始成员单位共同连接影视、游戏与跨境电商领域，协同开展数字内容出海。',
+  },
 ];
 
 export const alliance = {
@@ -24,14 +37,6 @@ export const alliance = {
   ],
   principles: ['资源共享', '互助扶持', '协同出海', '产业协作'],
 };
-
-export const mentors = [
-  { name: '刘文龙', role: 'AIGC 全流程导师', detail: '代表作《大梁双逆》', image: '/company/mentor-liu.webp' },
-  { name: '黄梓轩', role: 'AI 短剧导演', detail: '短剧节奏与剪辑', image: '/company/mentor-huang.webp' },
-  { name: '熊飞扬', role: 'AI 漫剧总导演', detail: '技术总监', image: '/company/mentor-xiong.webp' },
-  { name: '苏文祥', role: '动画与 AR 视觉导演', detail: '动画、裸眼 3D 与现场创作', image: '/company/mentor-su.webp' },
-  { name: '姜怿森', role: '双语导演', detail: '双语影视创作', image: '/company/mentor-jiang.webp' },
-];
 
 export const network = [
   { region: '海南总部', locations: '海口 · 澄迈 · 三亚 · 陵水', focus: '连接产业与技术资源' },

@@ -9,9 +9,10 @@ type FilmState = 'loading' | 'playing' | 'paused' | 'blocked' | 'error';
 type PageFilm = ReturnType<typeof getPageFilm>;
 
 export function PageHero(props: PageHeroProps) {
+  const { performance: performanceTier } = useMotionPreference();
   const originalFilm = getPageFilm(window.location.pathname);
-  const film = originalFilm ? { ...originalFilm, src: originalFilm.efficientSrc || originalFilm.src } : undefined;
-  return <PageHeroContent key={film ? `${film.key}|${film.src}|${film.poster}` : props.image} {...props} film={film} />;
+  const film = originalFilm ? { ...originalFilm, src: performanceTier === 'lite' ? originalFilm.efficientSrc || originalFilm.src : originalFilm.src } : undefined;
+  return <PageHeroContent key={originalFilm ? `${originalFilm.key}|${originalFilm.src}|${originalFilm.poster}` : props.image} {...props} film={film} />;
 }
 
 function PageHeroContent({ title, english, image, centered = false, className = '', overlay = 'linear-gradient(90deg,#0006,#0002)', film }: PageHeroProps & { film: PageFilm }) {
@@ -133,7 +134,7 @@ function PageHeroContent({ title, english, image, centered = false, className = 
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) pause();
       setInView(entry.isIntersecting);
-    }, { threshold: 0.01 });
+    }, { threshold: 0.01, rootMargin: `-${Math.ceil(document.querySelector('header')?.getBoundingClientRect().height || 0)}px 0px 0px 0px` });
     if (banner.current) observer.observe(banner.current);
     document.addEventListener('visibilitychange', update);
     window.addEventListener('pagehide', leave);
@@ -170,6 +171,11 @@ function PageHeroContent({ title, english, image, centered = false, className = 
   }, [posterReady, canRun]);
 
   useEffect(() => {
+    runtime.current.framed = false;
+    setHasFrame(false);
+  }, [film?.src]);
+
+  useEffect(() => {
     if (canRun) {
       if (loadVideo) {
         if (!runtime.current.failed) start();
@@ -179,7 +185,7 @@ function PageHeroContent({ title, english, image, centered = false, className = 
       video.current?.pause();
       setState((value) => value === 'loading' || value === 'playing' ? 'paused' : value);
     }
-  }, [canRun, loadVideo, start, cancelPending]);
+  }, [canRun, loadVideo, start, cancelPending, film?.src]);
 
   useEffect(() => {
     setShowLoading(false);

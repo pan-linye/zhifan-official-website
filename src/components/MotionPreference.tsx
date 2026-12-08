@@ -1,10 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-
-type MotionMode = 'full' | 'reduced';
-const storageKey = 'website-motion';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from 'react';
 type PerformanceTier = 'balanced' | 'lite';
 const performanceKey = 'website-performance-lite-until';
-const MotionContext = createContext({ reduced: true, toggle: () => {}, performance: 'balanced' as PerformanceTier, backgroundVideo: true, resumeBackgroundVideo: () => {}, easeWorkload: () => {}, suspendBackgroundVideo: () => {} });
+const MotionContext = createContext({ reduced: false, performance: 'balanced' as PerformanceTier, backgroundVideo: true, resumeBackgroundVideo: () => {}, easeWorkload: () => {} });
 
 function initialPerformance(): PerformanceTier {
   const device = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } };
@@ -14,50 +11,23 @@ function initialPerformance(): PerformanceTier {
   return 'balanced';
 }
 
-function readChoice(): MotionMode | null {
-  try {
-    const choice = localStorage.getItem(storageKey);
-    return choice === 'full' || choice === 'reduced' ? choice : null;
-  } catch { return null; }
-}
-
 export function MotionPreference({ children }: { children: ReactNode }) {
-  const [choice, setChoice] = useState(readChoice);
-  const [systemReduced, setSystemReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [performance, setPerformance] = useState(initialPerformance);
-  const [backgroundVideo, setBackgroundVideo] = useState(true);
-  const userRequestedVideo = useRef(false);
-  const reduced = choice ? choice === 'reduced' : systemReduced;
+  // The site requires motion to stay enabled. Performance adaptation only
+  // reduces rendering work; legacy saved preferences cannot stop the page.
+  const reduced = false;
+  const backgroundVideo = true;
 
   const easeWorkload = useCallback(() => {
     setPerformance('lite');
     try { sessionStorage.setItem(performanceKey, String(Date.now() + 15 * 60 * 1000)); } catch { /* The current page still adapts. */ }
   }, []);
-  const suspendBackgroundVideo = useCallback(() => {
-    if (!userRequestedVideo.current) setBackgroundVideo(false);
-  }, []);
-  const resumeBackgroundVideo = useCallback(() => {
-    userRequestedVideo.current = true;
-    setBackgroundVideo(true);
-  }, []);
-
-  useEffect(() => {
-    const preference = matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => setSystemReduced(preference.matches);
-    const syncChoice = (event: StorageEvent) => {
-      if (event.key === storageKey) setChoice(readChoice());
-    };
-    preference.addEventListener('change', update);
-    window.addEventListener('storage', syncChoice);
-    return () => {
-      preference.removeEventListener('change', update);
-      window.removeEventListener('storage', syncChoice);
-    };
-  }, []);
+  // Preserve the recovery callback used by individual video controllers.
+  const resumeBackgroundVideo = useCallback(() => {}, []);
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.motion = reduced ? 'reduced' : 'full';
-  }, [reduced]);
+    document.documentElement.dataset.motion = 'full';
+  }, []);
 
   useLayoutEffect(() => { document.documentElement.dataset.performance = performance; }, [performance]);
 
@@ -78,7 +48,8 @@ export function MotionPreference({ children }: { children: ReactNode }) {
       completed = true;
       if (samples.length < 40) { easeWorkload(); return; }
       const sorted = [...samples].sort((a, b) => a - b);
-      const budget = Math.max(8, Math.min(1000 / 60, sorted[Math.floor(sorted.length * .2)]));
+      // A steady 30 Hz browser is a valid baseline; lower tiers need relative stalls or decoding pressure.
+      const budget = Math.max(8, Math.min(1000 / 30, sorted[Math.floor(sorted.length * .2)]));
       const slowFrames = samples.filter((duration) => duration > budget * 1.8);
       const sampledTime = samples.reduce((total, duration) => total + duration, 0);
       const blockedTime = slowFrames.reduce((total, duration) => total + duration - budget, 0);
@@ -98,13 +69,7 @@ export function MotionPreference({ children }: { children: ReactNode }) {
     return () => { clearTimeout(timer); cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', schedule); };
   }, [performance, reduced, easeWorkload]);
 
-  function toggle() {
-    const next = reduced ? 'full' : 'reduced';
-    setChoice(next);
-    try { localStorage.setItem(storageKey, next); } catch { /* The choice still applies for this visit. */ }
-  }
-
-  return <MotionContext value={{ reduced, toggle, performance, backgroundVideo, resumeBackgroundVideo, easeWorkload, suspendBackgroundVideo }}>{children}</MotionContext>;
+  return <MotionContext value={{ reduced, performance, backgroundVideo, resumeBackgroundVideo, easeWorkload }}>{children}</MotionContext>;
 }
 
 export function useMotionPreference() { return useContext(MotionContext); }
@@ -112,25 +77,22 @@ export function useMotionPreference() { return useContext(MotionContext); }
 // Decoding pressure is different from network buffering. Count only actual
 // presented/dropped frames while a visible video is playing and has data.
 export function useBackgroundVideoBudget(video: RefObject<HTMLVideoElement | null>, active: boolean) {
-  const { easeWorkload, suspendBackgroundVideo } = useMotionPreference();
+  const { easeWorkload } = useMotionPreference();
   useEffect(() => {
     const element = video.current;
     if (!active || !element || typeof element.getVideoPlaybackQuality !== 'function') return;
     let previous = element.getVideoPlaybackQuality();
     let slowWindows = 0;
-    let severeWindows = 0;
     const timer = window.setInterval(() => {
       const current = element.getVideoPlaybackQuality();
       const frames = current.totalVideoFrames - previous.totalVideoFrames;
       const dropped = current.droppedVideoFrames - previous.droppedVideoFrames;
       previous = current;
-      if (document.hidden || element.paused || element.seeking || element.readyState < 3 || frames < 24) { slowWindows = 0; severeWindows = 0; return; }
+      if (document.hidden || element.paused || element.seeking || element.readyState < 3 || frames < 24) { slowWindows = 0; return; }
       const ratio = dropped / frames;
       slowWindows = ratio > .12 ? slowWindows + 1 : 0;
-      severeWindows = ratio > .25 ? severeWindows + 1 : 0;
       if (slowWindows === 2) easeWorkload();
-      if (severeWindows >= 3) suspendBackgroundVideo();
     }, 2000);
     return () => clearInterval(timer);
-  }, [active, video, easeWorkload, suspendBackgroundVideo]);
+  }, [active, video, easeWorkload]);
 }

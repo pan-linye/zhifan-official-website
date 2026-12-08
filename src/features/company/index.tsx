@@ -1,12 +1,12 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { company, cooperationChannels, platforms, services } from '../../data/site';
+import { company, cooperationChannels, primaryServices, serviceSectionHref } from '../../data/site';
 import { media, referenceBanners } from '../../data/media';
 import { MediaImage } from '../../components/Media';
 import { PageHero } from '../../components/PageHero';
 import { useMotionPreference } from '../../components/MotionPreference';
 import { PageTabs } from '../../components/PageTabs';
-import { alliance, companyTabs, contactTabs, introduction, mentors, messageDraftKey, network } from './content';
+import { alliance, companyTabs, contactTabs, introduction, messageDraftKey, milestones, network } from './content';
 import './company.css';
 
 function Banner({ title, contact = false }: { title: string; contact?: boolean }) {
@@ -21,6 +21,42 @@ function Tabs({ current, contact = false }: { current: string; contact?: boolean
   </PageTabs>;
 }
 
+function PageContent({ activeKey, label, children }: { activeKey: string; label: string; children: ReactNode }) {
+  const { reduced } = useMotionPreference();
+  const content = useRef<HTMLDivElement>(null);
+  const previous = useRef(activeKey);
+  const transition = useRef<Animation | null>(null);
+
+  useLayoutEffect(() => {
+    const element = content.current;
+    if (!element) return;
+    const interrupted = transition.current?.playState === 'running';
+    const visible = interrupted ? getComputedStyle(element) : null;
+    const from = visible ? { opacity: visible.opacity, transform: visible.transform } : { opacity: '.76', transform: 'translate3d(0, 5px, 0)' };
+    transition.current?.cancel();
+    transition.current = null;
+    delete element.dataset.transitioning;
+    const changed = previous.current !== activeKey;
+    previous.current = activeKey;
+    if (reduced || !changed) return;
+
+    // Only the panel moves. Retarget from its visible state if another column
+    // is chosen before the previous transition finishes.
+    element.dataset.transitioning = 'true';
+    const animation = element.animate([from, { opacity: '1', transform: 'translate3d(0, 0, 0)' }], { duration: 200, easing: 'cubic-bezier(.22,.61,.36,1)' });
+    transition.current = animation;
+    animation.onfinish = () => {
+      if (transition.current !== animation) return;
+      transition.current = null;
+      delete element.dataset.transitioning;
+    };
+  }, [activeKey, reduced]);
+
+  useLayoutEffect(() => () => transition.current?.cancel(), []);
+
+  return <div ref={content} className="company-page-content" aria-label={label}>{children}</div>;
+}
+
 function Heading({ english, children, centered = false }: { english: string; children: ReactNode; centered?: boolean }) {
   return <div className={'company-heading' + (centered ? ' company-heading-centered' : '')}><p>{english}</p><h2>{children}</h2><span aria-hidden="true" /></div>;
 }
@@ -31,31 +67,11 @@ function ProjectLink({ label = '整理项目需求' }: { label?: string }) {
 
 function BusinessOverview() {
   return <section className="company-overview container">
-    <Heading english="OUR BUSINESS" centered>六大业务，连接创作全程</Heading>
-    <div className="company-business-list">{services.map((service, index) => <a className="company-business" href={service.href} key={service.id}>
+    <Heading english="OUR BUSINESS" centered>连接创作全程</Heading>
+    <div className="company-business-list">{primaryServices.map((service, index) => <a className="company-business" href={serviceSectionHref(service.id)} key={service.id}>
       <span className="company-business-number">{String(index + 1).padStart(2, '0')}</span>
       <div><h3>{service.title}</h3><p>{service.description}</p></div><span className="company-business-arrow" aria-hidden="true">→</span>
     </a>)}</div>
-  </section>;
-}
-
-function PlatformOverview() {
-  return <section className="company-platform-section"><div className="container company-overview">
-    <Heading english="TECHNOLOGY" centered>八大自研平台，协同每个环节</Heading>
-    <ul className="company-platform-list">{platforms.map((platform) => <li key={platform.id}>
-      <p className="company-platform-english">{platform.english}</p><h3>{platform.title}</h3><p>{platform.description}</p>
-      <a href={'/platforms.html#' + platform.id} aria-label={'了解' + platform.title}>了解平台 <span aria-hidden="true">→</span></a>
-    </li>)}</ul>
-  </div></section>;
-}
-
-function MentorTeam() {
-  return <section className="company-overview container">
-    <Heading english="OUR MENTORS" centered>连接教学与实战的导师团队</Heading>
-    <ul className="company-mentor-list">{mentors.map((mentor) => <li key={mentor.name}>
-      <div className="company-mentor-photo"><MediaImage className="company-image-frame" src={mentor.image} alt={mentor.name} loading="lazy" width={300} height={360} /></div>
-      <h3>{mentor.name}</h3><p>{mentor.role}</p><span>{mentor.detail}</span>
-    </li>)}</ul>
   </section>;
 }
 
@@ -95,17 +111,47 @@ function Partnership() {
   </>;
 }
 
-export function CompanyPage({ section }: { section: 'about' | 'honor' | 'partners' }) {
-  const partners = section === 'partners';
-  return <div className="company-page"><Banner title={partners ? '生态合作' : '关于智帆'} /><Tabs current={partners ? 'partners' : 'about'} />
-    {partners ? <Partnership /> : <>
+export type CompanySection = 'about' | 'history' | 'honor' | 'news' | 'partners';
+
+function History() {
+  return <>
+    <section className="company-milestones container" id="company-history" aria-labelledby="company-history-title">
+      <div className="company-milestones-intro"><p className="company-eyebrow">OUR JOURNEY</p><h2 id="company-history-title">一起拓展创作的边界</h2><p>从海南出发，连接人才、技术与全球内容市场。</p></div>
+      <ol className="company-milestone-list">{milestones.map((milestone) => <li key={milestone.date}>
+        <time dateTime={milestone.date}>{milestone.label}</time><div><h3>{milestone.title}</h3><p>{milestone.description}</p><a className="more-link" href="/hzhb.html">了解产业生态 <span aria-hidden="true">→</span></a></div>
+      </li>)}</ol>
+    </section>
+    <Network />
+  </>;
+}
+
+function CompanyEmpty({ section }: { section: 'honor' | 'news' }) {
+  const honor = section === 'honor';
+  const unavailableArticle = !honor && window.location.pathname.startsWith('/news_dt/');
+  return <section className="company-publication-empty container" aria-labelledby="company-empty-title">
+    <p className="company-eyebrow">{honor ? 'HONORS & QUALIFICATIONS' : 'COMPANY NEWS'}</p>
+    <div className="company-empty-rule" aria-hidden="true" />
+    <h2 id="company-empty-title">{honor ? '暂无公开展示的荣誉资质' : unavailableArticle ? '这篇新闻暂未公开' : '暂无已发布的公司新闻'}</h2>
+    <p>{honor ? '证书与奖项信息将在核实后更新。' : unavailableArticle ? '请返回新闻栏目查看已公开的公司动态。' : '公司动态将在此更新。'}</p>
+    <a className="company-outline-link" href={unavailableArticle ? '/news.html' : '/about.html'}>{unavailableArticle ? '返回新闻动态' : '认识智帆'} <span aria-hidden="true">→</span></a>
+  </section>;
+}
+
+export function CompanyPage({ section }: { section: CompanySection }) {
+  const current = section;
+  const titles: Record<CompanySection, string> = { about: '关于我们', history: '发展节点', honor: '荣誉资质', news: '新闻动态', partners: '生态合作' };
+  return <div className="company-page"><Banner title={titles[current]} /><Tabs current={current} />
+    <PageContent activeKey={`${current}:${window.location.pathname}`} label={titles[current]}>
+    {current === 'partners' ? <Partnership /> : current === 'history' ? <History /> : current === 'honor' || current === 'news' ? <CompanyEmpty section={current} /> : <>
       <section className="company-about"><div className="container company-about-layout">
         <div className="company-about-copy"><Heading english="ABOUT US">{company.name}</Heading><p>{introduction}</p><p className="company-about-tagline">{company.tagline}</p></div>
         <figure className="company-video company-office"><MediaImage className="company-image-frame" src={media.companyPoster} alt={media.companyPosterAlt} loading="lazy" width={1200} height={800} /><figcaption>{media.companyPosterCaption}</figcaption></figure>
       </div></section>
-      <BusinessOverview /><PlatformOverview /><MentorTeam /><Network />
+      <BusinessOverview />
+      <section className="company-technology-link"><div className="container"><div><p className="company-eyebrow">CONNECTED BY TECHNOLOGY</p><h2>把教学、创作与发行连在一起</h2><p>以戏笙系列平台、NOVADRAMAS 与戏盒子，支撑从学习到内容制作的协作。</p></div><a className="company-outline-link" href="/platforms.html">探索技术平台 <span aria-hidden="true">→</span></a></div></section>
       <section className="company-vision container"><Heading english="OUR VISION" centered>{company.vision}</Heading><a className="company-outline-link" href="/hzhb.html">探索合作方向 <span aria-hidden="true">→</span></a></section>
     </>}
+    </PageContent>
   </div>;
 }
 
@@ -269,10 +315,13 @@ function MessageForm() {
 }
 
 export function ContactPage({ mode = 'contact' }: { mode?: 'contact' | 'message' }) {
-  return <div className="company-page"><Banner title={mode === 'message' ? '项目需求' : '合作联系'} contact /><Tabs current={mode} contact />
-    {mode === 'message' ? <MessageForm /> : <>
+  return <div className="company-page"><Banner title={mode === 'message' ? '项目需求' : '联系我们'} contact /><Tabs current={mode} contact />
+    <PageContent activeKey={mode} label={mode === 'message' ? '项目需求' : '联系我们'}>
+    <div hidden={mode !== 'contact'}>
       <section className="company-contact company-contact-overview container"><div className="company-contact-copy"><Heading english="LET'S CREATE">{company.name}</Heading><p className="company-contact-location">{company.location} · {company.tagline}</p><p className="company-contact-lead">面向院校、城市与园区、企业和创作者，连接人才、内容、技术与发行资源。</p><ProjectLink /></div><p className="company-contact-vision">{company.vision}</p></section>
       <CooperationChannels />
-    </>}
+    </div>
+    <div hidden={mode !== 'message'}><MessageForm /></div>
+    </PageContent>
   </div>;
 }

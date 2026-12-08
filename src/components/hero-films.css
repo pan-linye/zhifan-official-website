@@ -33,7 +33,7 @@
 .home-film-hero .home-film__backdrop .media-frame__spinner,
 .home-film-hero .home-film__backdrop .media-frame__error { display: none; }
 
-/* Keep every film in the render tree so its first frame can be decoded. */
+/* Stable elements hold the outgoing still frame; only requested films have a source. */
 .home-film-hero .home-film__video {
   z-index: 1;
   object-fit: cover;
@@ -330,6 +330,11 @@
   .home-film-hero .home-film__description { font-size: 12px; line-height: 1.75; }
   .home-film-hero .home-film__action { margin-top: 18px; }
   .home-film-hero .home-film__action .home-hero__link { min-height: 44px; }
+}
+
+@media (max-width: 600px) and (min-height: 521px) {
+  /* Leave the fixed back-to-top control its own touch area on portrait screens. */
+  .home-film-hero .home-hero__arrows { bottom: 96px; }
 }
 
 @media (max-height: 520px) and (min-width: 601px) {

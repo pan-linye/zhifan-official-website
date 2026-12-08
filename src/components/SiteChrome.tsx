@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { company, navigation, services, serviceAliases, caseStudies, platforms } from '../data/site';
+import { company, navigation, services, primaryServices, serviceAliases, caseStudies, primaryPlatforms, businessPageHref, serviceSectionHref } from '../data/site';
 import { media } from '../data/media';
 import './SiteChrome.css';
 import { useMotionPreference } from './MotionPreference';
@@ -23,6 +23,9 @@ function Icon({ name }: { name: IconName }) {
 
 const aboutLinks = [
   { title: '公司介绍', href: '/about.html' },
+  { title: '发展节点', href: '/history.html' },
+  { title: '荣誉资质', href: '/honor.html' },
+  { title: '新闻动态', href: '/news.html' },
   { title: '生态合作', href: '/hzhb.html' },
 ];
 const contactLinks = [
@@ -31,8 +34,8 @@ const contactLinks = [
 ];
 
 function childrenFor(href: string) {
-  if (href === '/services/ai.html') return services.map((service) => ({ title: service.title, href: service.href }));
-  if (href === '/platforms.html') return platforms.map((platform) => ({ title: platform.title, href: `/platforms.html#${platform.id}` }));
+  if (href === businessPageHref) return primaryServices.map((service) => ({ title: service.title, href: serviceSectionHref(service.id) }));
+  if (href === '/platforms.html') return primaryPlatforms.map((platform) => ({ title: platform.title, href: `/platforms.html#${platform.id}` }));
   if (href === '/about.html') return aboutLinks;
   if (href === '/contact.html') return contactLinks;
   return [];
@@ -63,7 +66,7 @@ export function Header({ isHome }: { isHome: boolean }) {
   const path = window.location.pathname;
   const activeService = services.find((item) => item.href === path)?.id || serviceAliases[path]?.category;
   const activeCase = caseStudies.some((project) => project.href === path) || path.startsWith('/products_dt/') || path.startsWith('/pro_d/');
-  const legacyAbout = path === '/honor.html' || path === '/news.html' || path.startsWith('/news_dt/');
+  const legacyAbout = path === '/honor.html' || path === '/news.html' || path === '/history.html' || path === '/development.html' || path === '/hzhb.html' || path.startsWith('/news_dt/');
 
   useLayoutEffect(() => {
     const business = isHome ? document.getElementById('home-business') : document.querySelector('.page-banner');
@@ -73,7 +76,7 @@ export function Header({ isHome }: { isHome: boolean }) {
     let previous: boolean | undefined;
     let frame = 0;
     const update = () => {
-      const next = window.scrollY >= threshold;
+      const next = window.scrollY + 1 >= threshold;
       if (next === previous) return;
       previous = next;
       setScrolled(next);
@@ -332,6 +335,15 @@ export function Header({ isHome }: { isHome: boolean }) {
   }, [mobile, path, reduced]);
 
   useEffect(() => {
+    const closeMenu = () => {
+      setMenuOpen(false);
+      setExpanded('');
+    };
+    window.addEventListener('locationchange', closeMenu);
+    return () => window.removeEventListener('locationchange', closeMenu);
+  }, []);
+
+  useEffect(() => {
     const breakpoint = window.matchMedia('(max-width: 900px)');
     const update = () => {
       setMobile(breakpoint.matches);
@@ -364,14 +376,20 @@ export function Header({ isHome }: { isHome: boolean }) {
   return <header ref={headerRef} onBlur={(event) => { if (menuOpen && !event.currentTarget.contains(event.relatedTarget as Node | null)) setMenuOpen(false); }} className={`chrome-header${transparent ? ' chrome-header--transparent' : ''}${menuReady ? ' chrome-header--menu-ready' : ''}${menuOpen ? ' chrome-header--open' : ''}`}>
     <div className="chrome-header__inner">
       <Brand light={transparent} />
-      <nav ref={navRef} id="main-navigation" className="chrome-nav" aria-label="主导航" inert={mobile && !menuOpen} aria-hidden={mobile && !menuOpen ? true : undefined}>
+      <nav ref={navRef} id="main-navigation" className="chrome-nav" aria-label="主导航" inert={mobile && !menuOpen} aria-hidden={mobile && !menuOpen ? true : undefined} onClick={(event) => {
+        if (!mobile || !menuOpen || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (!(event.target instanceof Element) || !event.target.closest('a[href]')) return;
+        setMenuOpen(false);
+        setExpanded('');
+        menuRef.current?.focus({ preventScroll: true });
+      }}>
         <span ref={indicatorRef} className="chrome-nav__indicator" aria-hidden="true" />
         {navigation.map((item, index) => {
           const children = childrenFor(item.href);
           const submenuId = `navigation-submenu-${index}`;
           const active = item.href === '/' ? isHome : path === item.href
             || children.some((child) => child.href === path)
-            || (item.href === '/services/ai.html' && Boolean(activeService))
+            || (item.href === businessPageHref && Boolean(activeService))
             || (item.href === '/products_1/2.html' && activeCase)
             || (item.href === '/about.html' && legacyAbout)
             || (item.href === '/contact.html' && path === '/rczp.html');
@@ -392,8 +410,8 @@ export function Header({ isHome }: { isHome: boolean }) {
 
 export function Footer() {
   const columns = [
-    { title: '业务板块', href: '/services/ai.html', links: services.map((service) => ({ title: service.shortTitle, href: service.href })) },
-    { title: '技术平台', href: '/platforms.html', links: platforms.map((platform) => ({ title: platform.title, href: `/platforms.html#${platform.id}` })) },
+    { title: '业务板块', href: businessPageHref, links: primaryServices.map((service) => ({ title: service.shortTitle, href: serviceSectionHref(service.id) })) },
+    { title: '技术平台', href: '/platforms.html', links: primaryPlatforms.map((platform) => ({ title: platform.title, href: `/platforms.html#${platform.id}` })) },
     { title: '关于智帆', href: '/about.html', links: aboutLinks },
     { title: '携手合作', href: '/contact.html', links: contactLinks },
   ];
@@ -410,7 +428,10 @@ export function Footer() {
 export function ContactWidget() {
   const { reduced } = useMotionPreference();
   return <>
-    <div className="chrome-tools" aria-label="快捷操作"><a href="/message.html" aria-label="填写合作需求"><Icon name="chat" /></a><button aria-label="返回顶部" onClick={() => window.scrollTo({top:0,behavior:reduced ? 'instant' : 'smooth'})}><Icon name="up" /></button></div>
+    <div className="chrome-tools" aria-label="快捷操作">
+      <a href="/message.html" aria-label="填写合作需求"><Icon name="chat" /></a>
+      <button aria-label="返回顶部" onClick={() => window.scrollTo({top:0,behavior:reduced ? 'instant' : 'smooth'})}><Icon name="up" /></button>
+    </div>
     <div className="chrome-mobile-contact"><a href="/">首页</a><a href="/products_1/2.html">代表作品</a><a href="/message.html"><Icon name="chat" />合作需求</a></div>
   </>;
 }

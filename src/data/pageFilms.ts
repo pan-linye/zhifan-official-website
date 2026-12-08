@@ -1,5 +1,5 @@
 import { heroFilms } from './media';
-import { caseIdByPath, caseStudies, serviceAliases, services, type ServiceKey } from './site';
+import { businessPageHref, serviceAliases, services, type ServiceKey } from './site';
 
 export type PageFilmKey = ServiceKey | 'company';
 export type PageFilm = { key: PageFilmKey; title: string; src: string; efficientSrc?: string; poster: string };
@@ -16,15 +16,16 @@ const filmByKey: Record<PageFilmKey, PageFilm> = {
   company: { ...heroFilms[2], key: 'company', title: '向同一个远方' },
 };
 
-const companyPaths = new Set(['/about.html', '/honor.html', '/news.html', '/hzhb.html', '/contact.html', '/rczp.html', '/message.html']);
+const companyPaths = new Set(['/about.html', '/history.html', '/development.html', '/honor.html', '/news.html', '/hzhb.html', '/contact.html', '/rczp.html', '/message.html']);
 
 export function getPageFilm(path: string): PageFilm | undefined {
+  if (path === businessPageHref) return filmByKey.ai;
   const service = services.find((item) => item.href === path);
-  const serviceKey = service?.id || serviceAliases[path]?.category;
+  const serviceKey = service?.parentId || service?.id || serviceAliases[path]?.category;
   if (serviceKey) return filmByKey[serviceKey];
   if (path === '/platforms.html') return filmByKey.ai;
   if (companyPaths.has(path) || path.startsWith('/news_dt/')) return filmByKey.company;
-  const legacyId = /^\/(?:products_dt|pro_d)\/([^/]+)\.html$/.exec(path)?.[1];
-  if (path === '/products_1/2.html' || caseIdByPath[path] || caseStudies.some((item) => item.id === legacyId)) return filmByKey.film;
+  // Work details use their own still artwork; only the portfolio index has a brand film.
+  if (path === '/products_1/2.html') return filmByKey.film;
   return undefined;
 }

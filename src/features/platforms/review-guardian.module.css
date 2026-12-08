@@ -1,0 +1,165 @@
+.scene {
+  /* Character materials follow the cinema palette shared by both site themes. */
+  --pet-stage: var(--surface-raised, #222225);
+  --pet-stage-line: color-mix(in srgb, var(--ink, #f7f7f7) 13%, transparent);
+  --pet-stage-detail: color-mix(in srgb, var(--ink-3, #aaaab4) 36%, var(--surface, #111));
+  --pet-lavender-detail: color-mix(in srgb, var(--focus-ring, #c4afff) 22%, var(--surface, #111));
+  --pet-shadow: color-mix(in srgb, var(--ink-3, #aaaab4) 40%, var(--surface, #111));
+  --pet-silver-high: color-mix(in srgb, white 94%, var(--ink-3, #aaaab4));
+  --pet-silver-mid: color-mix(in srgb, white 86%, var(--ink-3, #aaaab4));
+  --pet-silver-low: color-mix(in srgb, white 70%, var(--ink-3, #aaaab4));
+  --pet-silver-line: color-mix(in srgb, white 51%, var(--ink-3, #aaaab4));
+  --pet-paper: color-mix(in srgb, white 84%, var(--ink-3, #aaaab4));
+  --pet-paper-fold: color-mix(in srgb, white 60%, var(--ink-3, #aaaab4));
+  --pet-paper-line: color-mix(in srgb, #5c5c66 76%, var(--ink-3, #aaaab4));
+  --pet-helmet-high: color-mix(in srgb, #65656e 85%, var(--surface, #111));
+  --pet-helmet-low: color-mix(in srgb, #333338 85%, var(--surface, #111));
+  --pet-helmet-detail: color-mix(in srgb, #8f8f98 85%, var(--surface, #111));
+  --pet-cape: color-mix(in srgb, #484850 86%, var(--surface, #111));
+  --pet-cape-line: color-mix(in srgb, #74747d 84%, var(--surface, #111));
+  --pet-feature: #37373e;
+  --pet-feature-soft: #72727c;
+  --pet-whisker: #a5a5ae;
+  --pet-inner-ear: color-mix(in srgb, #c4b5b7 75%, var(--sunlight, #e4d4b8));
+  --pet-cheek: color-mix(in srgb, #c1afb2 85%, var(--sunlight, #e4d4b8));
+  --pet-nose: #8b7d82;
+  --pet-gold: var(--sunlight, #e4d4b8);
+  --pet-gold-high: color-mix(in srgb, var(--sunlight, #e4d4b8) 78%, white);
+  --pet-gold-low: color-mix(in srgb, var(--sunlight, #e4d4b8) 70%, #645138);
+  --pet-gold-line: color-mix(in srgb, var(--sunlight, #e4d4b8) 30%, white);
+  --pet-gold-trail: color-mix(in srgb, var(--sunlight, #e4d4b8) 68%, var(--surface, #111));
+  --pet-star-core: color-mix(in srgb, var(--sunlight, #e4d4b8) 24%, white);
+  --pet-speed-line: color-mix(in srgb, var(--ink-3, #aaaab4) 65%, var(--surface, #111));
+  --pet-dust: color-mix(in srgb, var(--ink-3, #aaaab4) 48%, var(--surface, #111));
+  --pet-monster-high: color-mix(in srgb, var(--focus-ring, #c4afff) 16%, var(--ink-3, #aaaab4));
+  --pet-monster-low: color-mix(in srgb, var(--focus-ring, #c4afff) 18%, #77747f);
+  --pet-monster-soft: color-mix(in srgb, var(--focus-ring, #c4afff) 12%, var(--ink-3, #aaaab4));
+  --pet-monster-feature: #4c465b;
+  --pet-monster-feature-soft: #635c71;
+  --pet-monster-cheek: color-mix(in srgb, #a795a5 80%, var(--focus-ring, #c4afff));
+  --pet-ready-wash: var(--surface-subtle, #1b1b1d);
+  --pet-ready: var(--ink, #f7f7f7);
+  --pet-ready-check: var(--surface, #111);
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.cat, .head, .shield, .cape, .paper, .monster, .littleMonster, .attack, .attackSecond, .impact, .shockwave, .shockwaveSecond, .speedLines, .runDust, .dust, .catShadow, .success, .eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.cat { animation: catGuard 2.4s cubic-bezier(.4,0,.2,1) infinite; transform-origin: center bottom; }
+.head { animation: catNod 2.4s ease-in-out infinite; transform-origin: center 80%; }
+.cape { animation: capeWave 1.2s ease-in-out infinite; transform-origin: right top; }
+.shield { animation: shieldGuard 2.4s ease-in-out infinite; }
+.eyes { animation: blink 4.8s linear infinite; }
+.catShadow { animation: shadowBreathe 2.4s ease-in-out infinite; }
+.paper { animation: paperFloat 4.8s ease-in-out infinite; }
+.monster { animation: monsterBounce 2.4s cubic-bezier(.4,0,.2,1) infinite; transform-origin: center bottom; }
+.littleMonster { animation: littleBounce 2.4s cubic-bezier(.4,0,.2,1) infinite; transform-origin: center bottom; }
+.attack { animation: starStrike 2.4s cubic-bezier(.2,.6,.35,1) infinite; opacity: 0; }
+.attackSecond { animation: secondStrike 2.4s cubic-bezier(.2,.6,.35,1) infinite; opacity: 0; }
+.impact { animation: impactFlash 2.4s ease-out infinite; opacity: 0; }
+.shockwave { animation: ringImpact 2.4s ease-out infinite; opacity: 0; }
+.shockwaveSecond { animation: secondImpact 2.4s ease-out infinite; opacity: 0; }
+.speedLines { animation: dashLines 2.4s ease-out infinite; opacity: 0; }
+.runDust { animation: runDust 2.4s ease-out infinite; opacity: 0; }
+.dust { animation: dustDrift 4.8s ease-in-out infinite; }
+.success { opacity: 0; transform: translateY(5px) scale(.94); transition: opacity .5s ease, transform .5s ease; }
+.monsters { transition: opacity .4s ease; }
+
+@keyframes catGuard {
+  0%, 100% { transform: translate(0,0) rotate(0); }
+  10% { transform: translate(-7px,4px) rotate(-5deg) scale(1.02,.96); }
+  22% { transform: translate(24px,-9px) rotate(6deg); }
+  30% { transform: translate(27px,-3px) rotate(5deg); }
+  41% { transform: translate(8px,0) rotate(0); }
+  51% { transform: translate(-3px,3px) rotate(-4deg); }
+  63% { transform: translate(29px,-10px) rotate(7deg); }
+  74% { transform: translate(23px,0) rotate(4deg); }
+  87% { transform: translate(0,0) rotate(0); }
+}
+@keyframes catNod {
+  0%, 41%, 87%, 100% { transform: rotate(0); }
+  10%, 51% { transform: rotate(-5deg); }
+  22%, 30%, 63%, 74% { transform: rotate(6deg); }
+}
+@keyframes capeWave {
+  0%, 100% { transform: rotate(0) scaleX(1); }
+  50% { transform: rotate(13deg) scaleX(1.16); }
+}
+@keyframes shieldGuard {
+  0%, 41%, 87%, 100% { transform: rotate(0) translateX(0); }
+  10%, 51% { transform: rotate(-11deg) translateX(-3px); }
+  22%, 30%, 63%, 74% { transform: rotate(10deg) translateX(6px); }
+}
+@keyframes blink { 0%, 8%, 12%, 76%, 80%, 100% { transform: scaleY(1); } 10%, 78% { transform: scaleY(.12); } }
+@keyframes shadowBreathe { 0%, 41%, 87%, 100% { transform: translateX(0) scaleX(1); opacity: .15; } 22%, 63% { transform: translateX(25px) scaleX(.84); opacity: .1; } 30%, 74% { transform: translateX(25px) scaleX(1.06); opacity: .17; } }
+@keyframes paperFloat { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-1deg); } }
+@keyframes starStrike {
+  0%, 17% { opacity: 0; transform: translate(-23px,0) scale(.6); }
+  20% { opacity: 1; transform: translate(-18px,0) scale(.9); }
+  30% { opacity: 1; transform: translate(34px,0) scale(1.05); }
+  34% { opacity: 0; transform: translate(47px,0) scale(1.3); }
+  35%, 100% { opacity: 0; transform: translate(47px,0) scale(1.3); }
+}
+@keyframes secondStrike {
+  0%, 56% { opacity: 0; transform: translate(-22px,0) scale(.5); }
+  59% { opacity: 1; transform: translate(-16px,0) scale(.9); }
+  70% { opacity: 1; transform: translate(38px,0) scale(1.1); }
+  74% { opacity: 0; transform: translate(51px,0) scale(1.35); }
+  75%, 100% { opacity: 0; transform: translate(51px,0) scale(1.35); }
+}
+@keyframes monsterBounce {
+  0%, 18%, 100% { transform: translate(0,0) rotate(0); }
+  10% { transform: translate(-4px,-6px) rotate(-5deg); }
+  29% { transform: translate(0,0) rotate(0); }
+  35% { transform: translate(36px,-19px) rotate(22deg) scale(.96,1.04); }
+  45% { transform: translate(20px,1px) rotate(10deg) scale(1.05,.95); }
+  54% { transform: translate(9px,-4px) rotate(3deg); }
+  65% { transform: translate(5px,0) rotate(0); }
+  75% { transform: translate(39px,-22px) rotate(25deg) scale(.96,1.04); }
+  85% { transform: translate(18px,1px) rotate(8deg) scale(1.04,.96); }
+  93% { transform: translate(7px,-4px) rotate(2deg); }
+}
+@keyframes littleBounce {
+  0%, 23%, 100% { transform: translate(0,0) rotate(0); }
+  13% { transform: translate(-2px,-7px) rotate(-4deg); }
+  39% { transform: translate(26px,-27px) rotate(19deg); }
+  50% { transform: translate(21px,0) rotate(7deg) scale(1.1,.9); }
+  61% { transform: translate(9px,-7px) rotate(2deg); }
+  79% { transform: translate(31px,-30px) rotate(24deg); }
+  90% { transform: translate(17px,0) rotate(5deg) scale(1.08,.92); }
+}
+@keyframes impactFlash { 0%, 28%, 51%, 68%, 92%, 100% { opacity: 0; transform: scale(.6); } 32%, 72% { opacity: 1; transform: scale(1.35); } 42%, 82% { opacity: 0; transform: scale(1.8); } }
+@keyframes ringImpact { 0%, 28% { opacity: 0; transform: scale(.35); } 31% { opacity: .9; transform: scale(.55); } 45% { opacity: 0; transform: scale(1.8); } 46%, 100% { opacity: 0; transform: scale(1.8); } }
+@keyframes secondImpact { 0%, 68% { opacity: 0; transform: scale(.35); } 71% { opacity: .9; transform: scale(.55); } 87% { opacity: 0; transform: scale(1.9); } 88%, 100% { opacity: 0; transform: scale(1.9); } }
+@keyframes dashLines { 0%, 12%, 38%, 53%, 80%, 100% { opacity: 0; transform: translateX(3px) scaleX(.7); } 20%, 61% { opacity: .8; transform: translateX(-8px) scaleX(1.2); } 29%, 71% { opacity: 0; transform: translateX(-17px) scaleX(1.4); } }
+@keyframes runDust { 0%, 13%, 43%, 54%, 88%, 100% { opacity: 0; transform: translate(0,0) scale(.4); } 21%, 62% { opacity: .65; transform: translate(-6px,-2px) scale(1); } 37%, 80% { opacity: 0; transform: translate(-17px,-5px) scale(1.5); } }
+@keyframes dustDrift { 0%, 100% { opacity: .55; transform: translateY(2px); } 50% { opacity: 1; transform: translateY(-4px); } }
+
+.scene[data-state="ready"] .monsters { opacity: 0; }
+.scene[data-state="ready"] .success { opacity: 1; transform: translateY(0) scale(1); }
+.scene:not([data-state="checking"]) .attack, .scene:not([data-state="checking"]) .attackSecond,
+.scene:not([data-state="checking"]) .impact, .scene:not([data-state="checking"]) .shockwave,
+.scene:not([data-state="checking"]) .shockwaveSecond, .scene:not([data-state="checking"]) .speedLines,
+.scene:not([data-state="checking"]) .runDust { display: none; }
+.scene[data-state="ready"] .cat, .scene[data-state="ready"] .head, .scene[data-state="ready"] .shield,
+.scene[data-state="attention"] .cat, .scene[data-state="attention"] .head, .scene[data-state="attention"] .shield,
+.scene[data-state="attention"] .monster, .scene[data-state="attention"] .littleMonster { animation: none; }
+.scene[data-state="attention"] .monsters { opacity: .65; }
+/* Keep the original 2.4s guardian, monster and two star-strike movements in
+   lite mode. Freeze nested character details and remove particle layers. */
+:global(.platform-review[data-review-performance="lite"]) .scene :is(.head, .cape, .shield, .eyes, .catShadow, .paper, .littleMonster) { animation: none; }
+:global(.platform-review[data-review-performance="lite"]) .scene :is(.impact, .shockwave, .shockwaveSecond, .speedLines, .runDust, .dust) { display: none; animation: none; }
+.scene[data-motion="pause"] * { animation: none !important; transition: none !important; }
+.scene[data-motion="pause"] .attack, .scene[data-motion="pause"] .attackSecond,
+.scene[data-motion="pause"] .impact, .scene[data-motion="pause"] .shockwave,
+.scene[data-motion="pause"] .shockwaveSecond, .scene[data-motion="pause"] .speedLines,
+.scene[data-motion="pause"] .runDust { display: none; }
+
+@media all {
+  :global(html[data-motion="reduced"]) .scene * { animation: none !important; transition: none !important; }
+  :global(html[data-motion="reduced"]) .scene .attack, :global(html[data-motion="reduced"]) .scene .attackSecond, :global(html[data-motion="reduced"]) .scene .impact, :global(html[data-motion="reduced"]) .scene .shockwave, :global(html[data-motion="reduced"]) .scene .shockwaveSecond, :global(html[data-motion="reduced"]) .scene .speedLines, :global(html[data-motion="reduced"]) .scene .runDust { display: none; }
+}

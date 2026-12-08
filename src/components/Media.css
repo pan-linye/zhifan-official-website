@@ -21,5 +21,5 @@
 .media-background[data-media-state='ready'] .media-background__image { opacity: 1; }
 .media-background__frame .media-frame__error { display: none; }
 @keyframes media-loading { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .media-frame__spinner { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion='full']) .media-frame__spinner { animation: none; } }
 html[data-motion='reduced'] .media-frame__spinner { animation: none; }
