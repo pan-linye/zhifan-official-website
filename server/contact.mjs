@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { createInquiryStore, InquiryError } from './inquiries.mjs';
@@ -79,8 +79,23 @@ function validate(body, headerKey) {
   return { clean, key };
 }
 
+const loopbackHost = (hostname) => ['localhost', '127.0.0.1', '[::1]', '::1'].includes(hostname);
+
+function isOriginAllowed(origin, hostHeader, allowedSet) {
+  if (typeof origin !== 'string' || !origin) return false;
+  try {
+    const url = new URL(origin);
+    if (!['https:', 'http:'].includes(url.protocol) || url.origin !== origin) return false;
+    if (allowedSet) return allowedSet.has(origin);
+    if (localOrigins.has(origin)) return true;
+    return loopbackHost(url.hostname) && (!hostHeader || url.host === hostHeader);
+  } catch {
+    return false;
+  }
+}
+
 function origins(env) {
-  if (!env.CONTACT_ALLOWED_ORIGINS?.trim()) return localOrigins;
+  if (!env.CONTACT_ALLOWED_ORIGINS?.trim()) return null;
   const values = env.CONTACT_ALLOWED_ORIGINS.split(',').map((value) => value.trim()).filter(Boolean);
   try {
     if (!values.length || values.some((value) => { const url = new URL(value); return !['https:', 'http:'].includes(url.protocol) || url.origin !== value; })) return new Set();
@@ -94,6 +109,15 @@ export function createContactHandler({ env = process.env, sendMail, dataDir, mai
   const allowed = origins(env);
   const inquiries = createInquiryStore({ env, dataDir });
   const attempts = new Map();
+  const phoneAttempts = new Map();
+  const recentContents = new Map();
+  const autoMailTimestamps = [];
+  const maxHourlyAutoMails = Number.isInteger(Number(env.CONTACT_MAX_EMAILS_PER_HOUR)) && Number(env.CONTACT_MAX_EMAILS_PER_HOUR) > 0
+    ? Number(env.CONTACT_MAX_EMAILS_PER_HOUR)
+    : 15;
+  const maxDailyAutoMails = Number.isInteger(Number(env.CONTACT_MAX_EMAILS_PER_DAY)) && Number(env.CONTACT_MAX_EMAILS_PER_DAY) > 0
+    ? Number(env.CONTACT_MAX_EMAILS_PER_DAY)
+    : 60;
   const clientAddress = createClientAddressReader(env);
 
   return async (req, res, next) => {
@@ -104,7 +128,7 @@ export function createContactHandler({ env = process.env, sendMail, dataDir, mai
     }
     if (req.method !== 'POST') { reply(res, 405, { ok: false, message: '请通过表单提交。' }, { Allow: 'POST' }); return; }
     const origin = req.headers.origin;
-    if (typeof origin !== 'string' || !allowed.has(origin)) { req.resume(); reply(res, 403, { ok: false, message: '请求来源未通过验证。' }); return; }
+    if (!isOriginAllowed(origin, req.headers.host, allowed)) { req.resume(); reply(res, 403, { ok: false, message: '请求来源未通过验证。' }); return; }
     try {
       const body = await readBody(req);
       const { clean, key } = validate(body, req.headers['idempotency-key']);
@@ -114,27 +138,69 @@ export function createContactHandler({ env = process.env, sendMail, dataDir, mai
       const configured = Boolean(config?.enabled && config.password && config.sender && config.username && config.host);
       const now = Date.now();
       for (const [ip, value] of attempts) if (value.expires < now) attempts.delete(ip);
+      for (const [ph, value] of phoneAttempts) if (value.expires < now) phoneAttempts.delete(ph);
+      for (const [hash, expires] of recentContents) if (expires < now) recentContents.delete(hash);
+      while (autoMailTimestamps.length > 0 && autoMailTimestamps[0] <= now - 24 * 60 * 60 * 1000) autoMailTimestamps.shift();
+
       const ip = clientAddress(req);
-      const receipt = await inquiries.receive(key, clean, config?.recipient || (mailbox.test(env.CONTACT_EMAIL || '') ? env.CONTACT_EMAIL : ''), configured, () => {
+      const phoneKey = clean.phone.replace(/\D/g, '');
+      const contentKey = createHash('sha256')
+        .update(`${phoneKey}\n${clean.message.toLowerCase().replace(/\s+/g, ' ')}`)
+        .digest('hex');
+
+      let shouldAutoEmail = false;
+      const recipientAddress = config?.recipient || (mailbox.test(env.CONTACT_EMAIL || '') ? env.CONTACT_EMAIL : '');
+      const receipt = await inquiries.receive(key, clean, recipientAddress, configured, () => {
         const count = attempts.get(ip) || { count: 0, expires: now + 10 * 60 * 1000 };
         if (count.count >= 5) throw new RequestError(429, '发送过于频繁，请稍后再试。');
         if (!attempts.has(ip) && attempts.size >= 1000) throw new RequestError(503, '当前咨询较多，请稍后再试。');
+
+        if (recentContents.has(contentKey)) {
+          throw new RequestError(429, '相同的合作需求已收到，无需重复提交。');
+        }
+        const phoneCount = phoneAttempts.get(phoneKey) || { count: 0, expires: now + 10 * 60 * 1000 };
+        if (phoneCount.count >= 2) {
+          throw new RequestError(429, '该联系电话短时间内提交过多，请稍后再试。');
+        }
+        if ((!phoneAttempts.has(phoneKey) && phoneAttempts.size >= 2000) || recentContents.size >= 2000) {
+          throw new RequestError(503, '当前咨询较多，请稍后再试。');
+        }
+
         count.count++;
         attempts.set(ip, count);
+        phoneCount.count++;
+        phoneAttempts.set(phoneKey, phoneCount);
+        recentContents.set(contentKey, now + 30 * 60 * 1000);
+
+        if (configured) {
+          const hourlyCount = autoMailTimestamps.filter((ts) => ts > now - 60 * 60 * 1000).length;
+          if (hourlyCount < maxHourlyAutoMails && autoMailTimestamps.length < maxDailyAutoMails) {
+            shouldAutoEmail = true;
+            autoMailTimestamps.push(now);
+          }
+        }
       });
+
+      // If global auto-email circuit breaker tripped, downgrade email status to 'unconfigured'
+      // so the lead stays safely stored in the admin inbox without triggering an SMTP flood.
+      if (receipt.created && configured && !shouldAutoEmail && receipt.attemptId) {
+        await inquiries.recordDelivery(receipt.record.id, { status: 'unconfigured', attempts: 0 }, receipt.attemptId).catch(() => {});
+      }
+
       // Receipt is durable before SMTP starts. Browser timeouts and retries cannot
       // lose a lead or resend it; mail status is visible in the private inbox.
-      if (receipt.created && configured) void (async () => {
+      if (receipt.created && shouldAutoEmail) void (async () => {
         let outcome;
         try {
-          await mail.sendInquiry(config, clean, sendMail);
+          await mail.sendInquiry(config, clean, sendMail, { receivedAt: receipt.record.receivedAt });
           outcome = { status: 'sent', sentAt: new Date().toISOString(), deliveryId: randomUUID() };
         } catch {
           outcome = { status: 'failed' };
         }
         await inquiries.recordDelivery(receipt.record.id, outcome, receipt.attemptId);
       })().catch(() => { /* Keep the durable receipt; an unconfirmed attempt is never marked sent. */ });
-      reply(res, receipt.created ? 201 : 200, { ok: true, received: true, inquiryId: receipt.record.id, emailStatus: receipt.record.email.status });
+      const effectiveEmailStatus = receipt.created && configured && !shouldAutoEmail ? 'unconfigured' : receipt.record.email.status;
+      reply(res, receipt.created ? 201 : 200, { ok: true, received: true, inquiryId: receipt.record.id, emailStatus: effectiveEmailStatus });
     } catch (error) {
       const known = error instanceof RequestError || error instanceof InquiryError;
       reply(res, known ? error.status : 500, { ok: false, message: known ? error.message : '暂时无法提交，请稍后重试。', ...(known && error.errors ? { errors: error.errors } : {}) }, error.status === 429 ? { 'Retry-After': '600' } : {});

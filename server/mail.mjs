@@ -11,6 +11,177 @@ const feishuHost = 'smtp.feishu.cn';
 const requestPattern = /^[A-Za-z0-9_-]{8,128}$/;
 const aad = Buffer.from('zhifan-mail-settings-v1');
 
+function escapeHtml(raw) {
+  return String(raw ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function singleLine(raw, maxLen = 60) {
+  const clean = String(raw ?? '').replace(/[\r\n\t]+/g, ' ').trim();
+  return clean.length > maxLen ? `${clean.slice(0, maxLen - 1)}…` : clean;
+}
+
+function formatBeijingTime(input) {
+  const date = input ? new Date(input) : new Date();
+  const valid = Number.isFinite(date.getTime()) ? date : new Date();
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(valid);
+  const pick = (type) => parts.find((p) => p.type === type)?.value || '';
+  return `${pick('year')}-${pick('month')}-${pick('day')} ${pick('hour')}:${pick('minute')} (UTC+8)`;
+}
+
+function renderEmailShell({ eyebrow, title, subtitle, rowsHtml, bodyHtml, footerNote }) {
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /></head>
+<body style="margin:0;padding:0;background-color:#f4f8fa;color:#122632;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f8fa;padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;border:1px solid #dce8ee;">
+          <tr><td colspan="2" style="height:3px;background-color:#087fa6;font-size:0;line-height:0;">&nbsp;</td></tr>
+          <tr>
+            <td colspan="2" style="padding:26px 30px 20px;border-bottom:1px solid #e7eff3;">
+              <div style="font-size:11px;font-weight:600;letter-spacing:2.2px;color:#087fa6;text-transform:uppercase;margin:0 0 8px;">${escapeHtml(eyebrow)}</div>
+              <div style="font-size:21px;font-weight:700;line-height:1.35;color:#0f2836;margin:0;">${escapeHtml(title)}</div>
+              ${subtitle ? `<div style="font-size:12.5px;color:#6f8490;margin:8px 0 0;line-height:1.5;">${escapeHtml(subtitle)}</div>` : ''}
+            </td>
+          </tr>
+          ${rowsHtml}
+          ${bodyHtml}
+          <tr>
+            <td colspan="2" style="padding:16px 30px;background-color:#fafcfd;border-top:1px solid #e7eff3;font-size:12px;line-height:1.6;color:#7b909c;">
+              ${escapeHtml(footerNote)}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+export function renderInquiryEmail(contact, { receivedAt } = {}) {
+  const name = singleLine(contact?.name, 40) || '未署名访客';
+  const phone = singleLine(contact?.phone, 30);
+  const organization = singleLine(contact?.organization, 80);
+  const cooperation = singleLine(contact?.cooperation, 60);
+  const message = String(contact?.message ?? '').trim();
+  const timeText = formatBeijingTime(receivedAt);
+
+  const who = organization ? `${name}（${ singleLine(organization, 24) }）` : name;
+  const subject = cooperation
+    ? `智帆科技官网｜${singleLine(cooperation, 20)} — ${who}`
+    : `智帆科技官网｜合作咨询 — ${who}`;
+
+  const text = [
+    '智帆科技官网 · 新的合作咨询',
+    `收到时间：${timeText}`,
+    '',
+    `联系人　：${name}`,
+    `联系电话：${phone || '未填写'}`,
+    `单位团队：${organization || '未填写'}`,
+    `合作方向：${cooperation || '未指定'}`,
+    '',
+    '项目需求：',
+    message || '未填写',
+    '',
+    '—— 海南智帆科技有限责任公司官网自动通知（记录已同步保存至管理后台）',
+  ].join('\n');
+
+  const dialClean = phone.replace(/[^\d+]/g, '');
+  const phoneHtml = phone && /^\+?\d{7,20}$/.test(dialClean)
+    ? `<a href="tel:${escapeHtml(dialClean)}" style="color:#087fa6;text-decoration:none;font-weight:600;">${escapeHtml(phone)}</a>`
+    : `<span style="color:#122632;font-weight:600;">${escapeHtml(phone || '未填写')}</span>`;
+
+  const metaRows = [
+    ['联系人', `<span style="color:#122632;font-weight:600;">${escapeHtml(name)}</span>`],
+    ['联系电话', phoneHtml],
+    ['单位 / 团队', escapeHtml(organization || '未填写')],
+    ['合作方向', cooperation ? `<span style="color:#087fa6;font-weight:600;">${escapeHtml(cooperation)}</span>` : '<span style="color:#879aa5;">未指定</span>'],
+  ];
+
+  const rowsHtml = metaRows.map(([label, valHtml]) => `
+          <tr>
+            <td width="112" valign="top" style="padding:13px 0 13px 30px;border-bottom:1px solid #edf3f6;font-size:12.5px;color:#748995;white-space:nowrap;">${escapeHtml(label)}</td>
+            <td valign="top" style="padding:13px 30px 13px 16px;border-bottom:1px solid #edf3f6;font-size:14px;line-height:1.55;color:#1b313f;">${valHtml}</td>
+          </tr>`).join('');
+
+  const formattedMessage = escapeHtml(message || '未填写').replace(/\r?\n/g, '<br />');
+  const bodyHtml = `
+          <tr>
+            <td colspan="2" style="padding:22px 30px 26px;">
+              <div style="font-size:12px;font-weight:600;color:#748995;letter-spacing:1px;margin:0 0 12px;">项目需求</div>
+              <div style="padding:2px 0 2px 16px;border-left:2.5px solid #1598c3;font-size:14.5px;line-height:1.85;color:#162c3a;word-break:break-word;">${formattedMessage}</div>
+            </td>
+          </tr>`;
+
+  const html = renderEmailShell({
+    eyebrow: 'ZHIFAN TECHNOLOGY · COOPERATION',
+    title: cooperation ? `新的合作需求 · ${cooperation}` : '收到新的合作需求',
+    subtitle: `提交时间：${timeText}`,
+    rowsHtml,
+    bodyHtml,
+    footerNote: '海南智帆科技有限责任公司 · 此需求已持久保存至官网管理后台「合作咨询」收件箱。',
+  });
+
+  return { subject, text, html };
+}
+
+export function renderTestEmail({ recipient, sentAt } = {}) {
+  const timeText = formatBeijingTime(sentAt);
+  const mailboxText = singleLine(recipient, 120) || '未指定';
+  const subject = '智帆科技官网｜邮件通知链路测试';
+  const text = [
+    '智帆科技官网 · 邮件通知测试',
+    `发送时间：${timeText}`,
+    `自发自收：${mailboxText}`,
+    '',
+    '收到此邮件，说明官网后台的 SMTP 认证与通知投递链路工作正常。',
+    '后续访客提交合作需求时，系统将自动发送通知至此邮箱。',
+  ].join('\n');
+
+  const rowsHtml = `
+          <tr>
+            <td width="112" valign="top" style="padding:13px 0 13px 30px;border-bottom:1px solid #edf3f6;font-size:12.5px;color:#748995;white-space:nowrap;">通知邮箱</td>
+            <td valign="top" style="padding:13px 30px 13px 16px;border-bottom:1px solid #edf3f6;font-size:14px;font-weight:600;color:#122632;">${escapeHtml(mailboxText)}</td>
+          </tr>
+          <tr>
+            <td width="112" valign="top" style="padding:13px 0 13px 30px;border-bottom:1px solid #edf3f6;font-size:12.5px;color:#748995;white-space:nowrap;">链路状态</td>
+            <td valign="top" style="padding:13px 30px 13px 16px;border-bottom:1px solid #edf3f6;font-size:14px;font-weight:600;color:#1a7f64;">SMTP 认证与自发自收正常</td>
+          </tr>`;
+
+  const bodyHtml = `
+          <tr>
+            <td colspan="2" style="padding:20px 30px 24px;font-size:14px;line-height:1.85;color:#2c4452;">
+              这是一封由官网管理后台主动触发的连通性测试邮件。后续访客在官网提交合作咨询时，系统会先将需求安全落盘，再自动发送通知至此邮箱。
+            </td>
+          </tr>`;
+
+  const html = renderEmailShell({
+    eyebrow: 'ZHIFAN TECHNOLOGY · SYSTEM CHECK',
+    title: '邮件通知链路已连通',
+    subtitle: `测试时间：${timeText}`,
+    rowsHtml,
+    bodyHtml,
+    footerNote: '海南智帆科技有限责任公司 · 官网后台邮件服务验证（不包含真实访客资料）。',
+  });
+
+  return { subject, text, html };
+}
+
 export class MailError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -25,11 +196,12 @@ function complete(value) {
 function environment(env) {
   const port = Number(env.SMTP_PORT || 465);
   const host = (env.SMTP_HOST || feishuHost).trim();
-  const sender = (env.SMTP_FROM || env.SMTP_USER || '').trim();
+  const recipient = (env.CONTACT_EMAIL || env.SMTP_FROM || env.SMTP_USER || 'admin@xishengai.com').trim();
+  const sender = (env.SMTP_FROM || env.SMTP_USER || recipient).trim();
   const secureValue = env.SMTP_SECURE || (port === 465 ? 'true' : 'false');
   const value = {
     version: 0, provider: host === feishuHost ? 'feishu' : 'custom',
-    recipient: (env.CONTACT_EMAIL || 'admin@xishengai.com').trim(), sender, host, port,
+    recipient, sender, host, port,
     secure: secureValue === 'true', username: (env.SMTP_USER || sender).trim(), password: env.SMTP_PASS || '',
     source: ['SMTP_HOST', 'SMTP_USER', 'SMTP_FROM', 'SMTP_PASS'].some((key) => Boolean(env[key])) ? 'environment' : 'default',
   };
@@ -195,9 +367,16 @@ export function createMailService({ env = process.env, dataDir, createTransport 
     } finally { try { transport?.close?.(); } catch { /* Closing a connection cannot retract an accepted delivery. */ } }
   }
 
-  async function deliver(config, subject, text, sendMail) {
-    const mail = { from: { name: '智帆科技官网', address: config.sender }, to: config.recipient, subject, text,
-      disableFileAccess: true, disableUrlAccess: true };
+  async function deliver(config, content, sendMail) {
+    const mail = {
+      from: { name: '智帆科技官网', address: config.sender },
+      to: config.recipient,
+      subject: content.subject,
+      text: content.text,
+      ...(content.html ? { html: content.html } : {}),
+      disableFileAccess: true,
+      disableUrlAccess: true,
+    };
     const info = sendMail ? await sendMail(mail) : await transportAction(config, (transport) => transport.sendMail(mail));
     const accepted = info?.accepted || [];
     const address = (value) => typeof value === 'string' ? value : value?.address;
@@ -225,8 +404,10 @@ export function createMailService({ env = process.env, dataDir, createTransport 
           if (typeof value !== 'string' || value.length > max || controls.test(value)) throw new MailError(400, '请检查邮箱设置的格式和长度。');
           return value.trim();
         };
-        const sender = text('sender', 320);
-        const recipient = text('recipient', 320);
+        const rawSender = input.sender !== undefined ? text('sender', 320) : '';
+        const rawRecipient = input.recipient !== undefined ? text('recipient', 320) : '';
+        const sender = rawSender || rawRecipient;
+        const recipient = rawRecipient || rawSender;
         const host = input.provider === 'feishu' ? feishuHost : text('host', 253);
         const port = input.provider === 'feishu' ? 465 : input.port;
         const secure = input.provider === 'feishu' ? true : input.secure;
@@ -270,7 +451,7 @@ export function createMailService({ env = process.env, dataDir, createTransport 
       if (previous?.status === 'sent') return { message: '这封测试邮件已被邮件服务器接收，请到收件箱查看。' };
       if (previous) throw new MailError(409, '这次测试已提交，发送状态未确认。请先检查收件箱，避免重复发送。');
       try {
-        await deliver(config, '智帆科技官网｜邮件通知测试', '这是一封由官网管理员主动发送的测试邮件。\n\n收到此邮件后，即可确认官网邮件通知的收件链路。此邮件不包含合作需求或用户资料。');
+        await deliver(config, renderTestEmail({ recipient: config.recipient }));
         await atomicWrite(path, { version: config.version, status: 'sent', attemptedAt: new Date().toISOString() });
       } catch (error) {
         await atomicWrite(path, { version: config.version, status: 'unknown', attemptedAt: new Date().toISOString() }).catch(() => {});
@@ -279,9 +460,8 @@ export function createMailService({ env = process.env, dataDir, createTransport 
       }
       return { message: '测试邮件已被邮件服务器接收，请到收件箱查看。' };
     },
-    async sendInquiry(config, contact, sendMail) {
-      const labels = { name: '姓名', phone: '联系电话', organization: '单位或团队', cooperation: '合作方向', message: '项目需求' };
-      await deliver(config, '智帆科技官网｜新的合作需求', '官网合作需求\n\n' + Object.entries(labels).map(([field, label]) => `${label}：${contact[field] || '未填写'}`).join('\n\n'), sendMail);
+    async sendInquiry(config, contact, sendMail, meta = {}) {
+      await deliver(config, renderInquiryEmail(contact, meta), sendMail);
     },
     throttleSend() { throttle('send', 20, 5 * 60000); },
   };

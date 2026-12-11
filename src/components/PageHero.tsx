@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getPageFilm } from '../data/pageFilms';
 import { MediaBackground } from './Media';
 import { useBackgroundVideoBudget, useMotionPreference } from './MotionPreference';
+import { useLanguage } from '../i18n/LanguageContext';
+import { markMediaFailedAndGetFallback, resolveMediaUrl, useMediaCacheConfig } from '../utils/ossMedia';
 import './PageHero.css';
 
 type PageHeroProps = { title: string; english: string; image: string; centered?: boolean; className?: string; overlay?: string };
@@ -9,13 +11,16 @@ type FilmState = 'loading' | 'playing' | 'paused' | 'blocked' | 'error';
 type PageFilm = ReturnType<typeof getPageFilm>;
 
 export function PageHero(props: PageHeroProps) {
-  const { performance: performanceTier } = useMotionPreference();
-  const originalFilm = getPageFilm(window.location.pathname);
-  const film = originalFilm ? { ...originalFilm, src: performanceTier === 'lite' ? originalFilm.efficientSrc || originalFilm.src : originalFilm.src } : undefined;
-  return <PageHeroContent key={originalFilm ? `${originalFilm.key}|${originalFilm.src}|${originalFilm.poster}` : props.image} {...props} film={film} />;
+  const film = getPageFilm(window.location.pathname);
+  return <PageHeroContent key={film ? `${film.key}|${film.src}|${film.poster}` : props.image} {...props} film={film} />;
 }
 
 function PageHeroContent({ title, english, image, centered = false, className = '', overlay = 'linear-gradient(90deg,#0006,#0002)', film }: PageHeroProps & { film: PageFilm }) {
+  const { pick } = useLanguage();
+  const mediaCache = useMediaCacheConfig();
+  const [fallbackFilmSrc, setFallbackFilmSrc] = useState<string | null>(null);
+  useEffect(() => { setFallbackFilmSrc(null); }, [film?.src]);
+  const effectiveFilmSrc = film ? (fallbackFilmSrc ?? (resolveMediaUrl(film.src, { kind: 'video' }, mediaCache) || film.src)) : undefined;
   const banner = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const { reduced, backgroundVideo, resumeBackgroundVideo } = useMotionPreference();
@@ -220,13 +225,21 @@ function PageHeroContent({ title, english, image, centered = false, className = 
 
   return <MediaBackground ref={banner} as="section" className={`page-banner${centered ? ' page-banner--centered' : ''} ${className}`} image={film?.poster || image} overlay={overlay} loading="eager" aria-labelledby="page-hero-heading" data-page-active={!hidden && !reduced && inView && pageActive} data-page-film={film?.key} data-video-state={film ? reduced ? 'paused' : state : undefined} data-video-visible={film ? hasFrame && !reduced && backgroundVideo && !needsRecovery : undefined}>
     {film && <>
-      <video ref={video} className="page-banner__video" src={loadVideo ? film.src : undefined} muted playsInline autoPlay={canRun && loadVideo && !needsRecovery} loop preload={loadVideo && canRun ? 'auto' : 'none'} disablePictureInPicture aria-hidden="true" tabIndex={-1} onPlaying={() => {
+      <video ref={video} className="page-banner__video" src={loadVideo ? effectiveFilmSrc : undefined} muted playsInline autoPlay={canRun && loadVideo && !needsRecovery} loop preload={loadVideo && canRun ? 'auto' : 'none'} disablePictureInPicture aria-hidden="true" tabIndex={-1} onPlaying={() => {
         if (allowed.current && runtime.current.framed && !runtime.current.failed) setState('playing');
       }} onWaiting={() => { if (allowed.current && !runtime.current.failed) setState('loading'); }} onError={(event) => {
-        if (event.currentTarget.getAttribute('src')) failPlayback();
+        const cur = event.currentTarget.getAttribute('src') || undefined;
+        if (cur) {
+          const fb = markMediaFailedAndGetFallback(cur, film?.src);
+          if (fb && fb !== cur) {
+            setFallbackFilmSrc(fb);
+            return;
+          }
+          failPlayback();
+        }
       }} />
       <span className="page-banner__video-veil" style={{ background: overlay }} aria-hidden="true" />
-      <div className="page-banner__video-status" data-visible={loadingVisible} role="status" aria-hidden={!loadingVisible}><span className="page-banner__video-spinner" aria-hidden="true" /><span>影像载入中</span></div>
+      <div className="page-banner__video-status" data-visible={loadingVisible} role="status" aria-hidden={!loadingVisible}><span className="page-banner__video-spinner" aria-hidden="true" /><span>{pick('影像载入中', 'Loading video')}</span></div>
       {!reduced && <button className="page-banner__video-retry" type="button" onClick={() => {
         if (!backgroundVideo) {
           setUserPaused(false);
@@ -240,12 +253,12 @@ function PageHeroContent({ title, english, image, centered = false, className = 
           start(true);
         }
         else setUserPaused((value) => !value);
-      }} aria-label={needsRecovery ? state === 'blocked' ? '播放背景影像' : '重新播放背景影像' : userPaused || !backgroundVideo ? '继续背景影像' : '暂停背景影像'}>
+      }} aria-label={needsRecovery ? state === 'blocked' ? pick('播放背景影像', 'Play background video') : pick('重新播放背景影像', 'Replay background video') : userPaused || !backgroundVideo ? pick('继续背景影像', 'Resume background video') : pick('暂停背景影像', 'Pause background video')}>
         <svg viewBox="0 0 20 20" aria-hidden="true">{needsRecovery || userPaused || !backgroundVideo ? <path d="m7 4 9 6-9 6Z" /> : <path d="M5 4h3v12H5zm7 0h3v12h-3z" />}</svg>
-        <span>{needsRecovery ? state === 'blocked' ? '播放影像' : '重新播放' : userPaused || !backgroundVideo ? '继续影像' : '暂停影像'}</span>
+        <span>{needsRecovery ? state === 'blocked' ? pick('播放影像', 'Play video') : pick('重新播放', 'Replay') : userPaused || !backgroundVideo ? pick('继续影像', 'Resume video') : pick('暂停影像', 'Pause video')}</span>
       </button>}
     </>}
     <div className="container page-banner__copy"><h1 id="page-hero-heading">{title}</h1><p>{english}</p></div>
-    <button className="page-banner__explore" type="button" onClick={explore} aria-label="向下查看页面内容"><span>向下探索</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v15m-6-6 6 6 6-6" /></svg></button>
+    <button className="page-banner__explore" type="button" onClick={explore} aria-label={pick('向下查看页面内容', 'Explore page content')}><span>{pick('向下探索', 'Explore')}</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v15m-6-6 6 6 6-6" /></svg></button>
   </MediaBackground>;
 }
