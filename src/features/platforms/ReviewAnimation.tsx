@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMotionPreference } from '../../components/MotionPreference';
 import { ReviewGuardian } from './ReviewGuardian';
-import { useLanguage } from '../../i18n/LanguageContext';
 import './review-animation.css';
 
 export function ReviewAnimation() {
-  const { pick } = useLanguage();
   const root = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [hidden, setHidden] = useState(document.hidden);
@@ -34,11 +32,11 @@ export function ReviewAnimation() {
   }, []);
 
   return <figure className="platform-editorial__visual">
-    <div ref={root} className="platform-review" data-review-playback={playback} data-review-performance={performance} role="group" aria-label={pick('戏笙审核平台原生动画演示', 'Xisheng Review Platform native animation demo')}>
+    <div ref={root} className="platform-review" data-review-playback={playback} data-review-performance={performance} role="group" aria-label="戏笙审核平台原生动画演示">
       <div className="platform-review__toolbar">
-        {!still && <button type="button" className="platform-review__toggle" onClick={() => setPaused((value) => !value)} aria-label={paused ? pick('播放审核动效', 'Play review animation') : pick('暂停审核动效', 'Pause review animation')}>
+        {!still && <button type="button" className="platform-review__toggle" onClick={() => setPaused((value) => !value)} aria-label={paused ? '播放审核动效' : '暂停审核动效'}>
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">{paused ? <path d="m5 3 7 5-7 5V3Z" /> : <path d="M5 3v10M11 3v10" />}</svg>
-          {paused ? pick('播放', 'Play') : pick('暂停', 'Pause')}
+          {paused ? '播放' : '暂停'}
         </button>}
       </div>
       <div className="platform-review__stage" aria-hidden="true">
@@ -52,11 +50,11 @@ export function ReviewAnimation() {
         <div className="platform-review__guardian"><ReviewGuardian state="checking" motion={still ? 'pause' : 'play'} /></div>
       </div>
       <div className="platform-review__copy">
-        <span className="platform-review__eyebrow">{pick('故事守护者', 'Story Guardian')}</span>
-        <h4>{pick('正在审核', 'Reviewing')}<span className="platform-review__dots" aria-hidden="true"><i /><i /><i /></span></h4>
+        <span className="platform-review__eyebrow">故事守护者</span>
+        <h4>正在审核<span className="platform-review__dots" aria-hidden="true"><i /><i /><i /></span></h4>
       </div>
       <div className="platform-review__cadence" aria-hidden="true"><span /></div>
     </div>
-    <figcaption>{pick('戏笙审核平台 · 原生审核动效演示', 'Xisheng Review Platform · Native Review Demo')}</figcaption>
+    <figcaption>戏笙审核平台 · 原生审核动效演示</figcaption>
   </figure>;
 }

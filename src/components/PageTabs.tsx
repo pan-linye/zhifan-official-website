@@ -1,20 +1,22 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useMotionPreference } from './MotionPreference';
 import './PageTabs.css';
 
 type TabPosition = { x: number; y: number; width: number; viewportWidth: number };
-type PageTabsProps = { label: string; className?: string; activeKey: string; sticky?: boolean; children: ReactNode };
+type PageTabsProps = { label: string; className?: string; activeKey: string; children: ReactNode };
 
 // Keep the original links/buttons and their semantics; only the shared indicator moves.
-export function PageTabs({ label, className = '', activeKey, sticky = false, children }: PageTabsProps) {
+export function PageTabs({ label, className = '', activeKey, children }: PageTabsProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const positionRef = useRef<TabPosition | null>(null);
+  const { reduced } = useMotionPreference();
 
   function position(animate: boolean, reveal: boolean, force = false) {
     const container = containerRef.current;
     const indicator = indicatorRef.current;
     if (!container || !indicator) return;
-    const active = container.querySelector<HTMLElement>(":scope > [aria-current='page'], :scope > [aria-current='location'], :scope > [aria-pressed='true'], :scope > [aria-selected='true'], :scope > .is-active");
+    const active = container.querySelector<HTMLElement>(":scope > [aria-current='page'], :scope > [aria-pressed='true'], :scope > [aria-selected='true'], :scope > .is-active");
     indicator.dataset.visible = active ? 'true' : 'false';
     if (!active) { positionRef.current = null; return; }
 
@@ -24,11 +26,11 @@ export function PageTabs({ label, className = '', activeKey, sticky = false, chi
     const ready = indicator.dataset.ready === 'true';
     const changed = force || !previous || previous.x !== next.x || previous.y !== next.y || previous.width !== next.width || previous.viewportWidth !== next.viewportWidth;
     if (changed) {
-      const immediate = !animate || !ready;
+      const immediate = !animate || !ready || reduced;
       if (immediate) indicator.dataset.ready = 'false';
       indicator.style.setProperty('--page-tab-x', `${next.x}px`);
       indicator.style.setProperty('--page-tab-y', `${next.y}px`);
-      indicator.style.setProperty('--page-tab-width', `${next.width}px`);
+      indicator.style.setProperty('--page-tab-width', String(next.width));
       positionRef.current = next;
       if (immediate) {
         // Flush only for initial/resize/restored layout, never on animation frames.
@@ -46,10 +48,10 @@ export function PageTabs({ label, className = '', activeKey, sticky = false, chi
     target = Math.max(0, Math.min(target, container.scrollWidth - viewport));
     // Cancel an earlier reveal before retargeting, including when the new tab is already visible.
     container.scrollTo({ left, behavior: 'instant' });
-    if (target !== left) container.scrollTo({ left: target, behavior: animate && ready ? 'smooth' : 'instant' });
+    if (target !== left) container.scrollTo({ left: target, behavior: animate && ready && !reduced ? 'smooth' : 'instant' });
   }
 
-  useLayoutEffect(() => { position(true, true); }, [activeKey, children]);
+  useLayoutEffect(() => { position(!reduced, true); }, [activeKey, children, reduced]);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -72,9 +74,9 @@ export function PageTabs({ label, className = '', activeKey, sticky = false, chi
       window.removeEventListener('pageshow', pageShow);
       window.removeEventListener('pagehide', pageHide);
     };
-  }, [children]);
+  }, [children, reduced]);
 
-  return <nav className={`page-tabs page-tabs--sliding${className ? ` ${className}` : ''}`} data-sticky-tabs={sticky ? 'true' : undefined} aria-label={label}>
+  return <nav className={`page-tabs page-tabs--sliding${className ? ` ${className}` : ''}`} aria-label={label}>
     <div className="container" ref={containerRef}>
       <span ref={indicatorRef} className="page-tabs__indicator" aria-hidden="true" />
       {children}

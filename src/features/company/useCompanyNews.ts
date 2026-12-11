@@ -26,7 +26,7 @@ export function useCompanyNews() {
       const controller = request;
       timeout = window.setTimeout(() => controller.abort(), 10000);
       try {
-        const response = await fetch('/api/news', { signal: controller.signal, cache: 'no-cache' });
+        const response = await fetch('/api/news', { signal: controller.signal, cache: 'no-store' });
         const value = await response.json();
         if (!response.ok || value.ok !== true || !Array.isArray(value.articles)) throw new Error();
         if (active && !controller.signal.aborted) { cachedArticles = value.articles; setArticles(value.articles); setError(false); }

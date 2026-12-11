@@ -111,20 +111,6 @@ export function createInquiryStore({ env = process.env, dataDir } = {}) {
       const pageSize = 30;
       return { inquiries: filtered.slice((page - 1) * pageSize, page * pageSize).map(({ note, contact, ...value }) => ({ ...value, contact: { name: contact.name, phone: contact.phone, organization: contact.organization, cooperation: contact.cooperation }, excerpt: contact.message.slice(0, 100) })), total: filtered.length, newCount: all.filter((value) => value.status === 'new').length, page, pageSize };
     },
-    async exportAll({ query = '', status = 'all' } = {}) {
-      if (!['all', ...statuses].includes(status) || query.length > 100) throw new InquiryError(400, '筛选条件无效。');
-      let names;
-      try { names = await readdir(directory); } catch (error) { if (error.code !== 'ENOENT') throw error; names = []; }
-      const all = [];
-      for (const name of names.filter((name) => /^[a-f0-9]{64}\.json$/.test(name))) {
-        const value = await read(name.slice(0, -5));
-        if (value) all.push(expose(value));
-      }
-      const needle = query.trim().toLowerCase();
-      return all
-        .filter((value) => (status === 'all' || status === value.status) && Object.values(value.contact).join(' ').toLowerCase().includes(needle))
-        .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id));
-    },
     async get(id) {
       const value = await read(id);
       if (!value) throw new InquiryError(404, '需求不存在。');

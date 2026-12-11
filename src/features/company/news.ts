@@ -7,14 +7,8 @@ export interface CompanyNewsArticle {
   scope: 'company' | 'industry';
   summary: string;
   body?: string;
-  titleEn?: string;
-  sourceEn?: string;
-  categoryEn?: string;
-  summaryEn?: string;
-  bodyEn?: string;
   url: string;
   cover?: string;
-  video?: string;
   format?: 'video';
 }
 

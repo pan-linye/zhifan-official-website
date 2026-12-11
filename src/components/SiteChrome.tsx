@@ -1,16 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { navigation, serviceAliases, caseStudies, businessPageHref, serviceSectionHref, type Platform, type Service } from '../data/site';
-import { useSiteData } from '../data/SiteDataContext';
+import { company, navigation, services, primaryServices, serviceAliases, caseStudies, primaryPlatforms, businessPageHref, serviceSectionHref } from '../data/site';
 import { media } from '../data/media';
 import './SiteChrome.css';
 import { useMotionPreference } from './MotionPreference';
 import { MediaImage } from './Media';
-import { smoothScrollToTop } from './anchorScroll';
-import { useLanguage } from '../i18n/LanguageContext';
-import { markMediaFailedAndGetFallback, resolveMediaUrl, useMediaCacheConfig } from '../utils/ossMedia';
 
 type IconName = 'phone' | 'chat' | 'qr' | 'up' | 'menu' | 'close' | 'arrow';
-const navigationDamping = 1.38;
+const navigationDamping = 1.2;
 
 function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
@@ -25,61 +21,38 @@ function Icon({ name }: { name: IconName }) {
   return <svg viewBox="0 0 24 24" fill={name === 'up' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
-const navTitlesEn: Record<string, string> = {
-  '/': 'Home',
-  [businessPageHref]: 'Services',
-  '/platforms.html': 'Platforms',
-  '/products_1/2.html': 'Works',
-  '/about.html': 'About',
-  '/contact.html': 'Contact',
-};
+const aboutLinks = [
+  { title: '公司介绍', href: '/about.html' },
+  { title: '发展节点', href: '/history.html' },
+  { title: '新闻动态', href: '/news.html' },
+  { title: '生态合作', href: '/hzhb.html' },
+];
+const contactLinks = [
+  { title: '合作联系', href: '/contact.html' },
+  { title: '项目需求', href: '/message.html' },
+];
 
-function getAboutLinks(isEn: boolean) {
-  return [
-    { title: isEn ? 'About Us' : '关于我们', href: '/about.html#company-about' },
-    { title: isEn ? 'Core Team' : '核心团队', href: '/about.html#company-team' },
-    { title: isEn ? 'Our Journey' : '发展节点', href: '/about.html#company-history' },
-    { title: isEn ? 'News & Insights' : '新闻动态', href: '/about.html#company-news' },
-    { title: isEn ? 'Ecosystem' : '生态合作', href: '/about.html#company-partners' },
-  ];
-}
-
-function getContactLinks(isEn: boolean) {
-  return [
-    { title: isEn ? 'Contact Us' : '合作联系', href: '/contact.html' },
-    { title: isEn ? 'Project Brief' : '项目需求', href: '/message.html' },
-  ];
-}
-
-function childrenFor(href: string, servicesList: Service[], platformsList: Platform[], isEn: boolean) {
-  if (href === businessPageHref) return servicesList.map((service) => ({ title: service.title, href: serviceSectionHref(service.id) }));
-  if (href === '/platforms.html') return platformsList.map((platform) => ({ title: platform.title, href: `/platforms.html#${platform.id}` }));
-  if (href === '/about.html') return getAboutLinks(isEn);
-  if (href === '/contact.html') return getContactLinks(isEn);
+function childrenFor(href: string) {
+  if (href === businessPageHref) return primaryServices.map((service) => ({ title: service.title, href: serviceSectionHref(service.id) }));
+  if (href === '/platforms.html') return primaryPlatforms.map((platform) => ({ title: platform.title, href: `/platforms.html#${platform.id}` }));
+  if (href === '/about.html') return aboutLinks;
+  if (href === '/contact.html') return contactLinks;
   return [];
 }
 
 function Brand({ light = false }: { light?: boolean }) {
-  const { site } = useSiteData();
-  const { isEn, pick } = useLanguage();
-  const { company } = site;
-  const useCompactEnBrand = isEn && company.shortName === 'Zhifan Tech';
-  const primaryMark = useCompactEnBrand ? 'ZHIFAN' : company.shortName;
-  const subMark = useCompactEnBrand ? 'TECHNOLOGY' : company.english;
-  return <a className={`chrome-brand${light ? ' chrome-brand--light' : ''}`} href="/" aria-label={pick(`${company.shortName}首页`, `${company.shortName} Home`)}>
+  return <a className={`chrome-brand${light ? ' chrome-brand--light' : ''}`} href="/" aria-label={`${company.shortName}首页`}>
     <span className="chrome-brand__symbol" aria-hidden="true">
       <MediaImage className="chrome-brand__image chrome-brand__image--color" src={media.logoDark} width="300" height="379" alt="" loading="eager" />
       <MediaImage className="chrome-brand__image chrome-brand__image--light" src={media.logoLight} width="300" height="379" alt="" loading="eager" />
     </span>
-    <span className="chrome-brand__wordmark">{primaryMark}<small>{subMark}</small></span>
+    <span className="chrome-brand__wordmark">{company.shortName}<small>{company.english}</small></span>
   </a>;
 }
 
-export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean; pathname?: string; hasBanner?: boolean }) {
+export function Header({ isHome }: { isHome: boolean }) {
   const { reduced } = useMotionPreference();
-  const { locale, isEn, toggleLocale, pick } = useLanguage();
-  const { services, primaryServices, primaryPlatforms, works } = useSiteData();
-  const [scrolled, setScrolled] = useState(!hasBanner);
+  const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuReady, setMenuReady] = useState(false);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches);
@@ -87,70 +60,54 @@ export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
-  const persistedIndicatorPos = useRef<{ x: number; y: number; width: number } | null>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
-  const transparent = hasBanner && !scrolled && !menuOpen;
-  const path = pathname ?? window.location.pathname;
+  const transparent = !scrolled && !menuOpen;
+  const path = window.location.pathname;
   const activeService = services.find((item) => item.href === path)?.id || serviceAliases[path]?.category;
-  const activeCase = caseStudies.some((project) => project.href === path) || works.some((project) => project.href === path) || path.startsWith('/works/') || path.startsWith('/products_dt/') || path.startsWith('/pro_d/');
-  const legacyAbout = path === '/team.html' || path === '/news.html' || path === '/history.html' || path === '/development.html' || path === '/hzhb.html' || path.startsWith('/news_dt/');
+  const activeCase = caseStudies.some((project) => project.href === path) || path.startsWith('/products_dt/') || path.startsWith('/pro_d/');
+  const legacyAbout = path === '/news.html' || path === '/history.html' || path === '/development.html' || path === '/hzhb.html' || path.startsWith('/news_dt/');
 
   useLayoutEffect(() => {
+    const business = isHome ? document.getElementById('home-business') : document.querySelector('.page-banner');
     const header = headerRef.current;
-    if (!header) return;
+    if (!business || !header) { setScrolled(true); return; }
+    let threshold = Number.POSITIVE_INFINITY;
     let previous: boolean | undefined;
     let frame = 0;
-    let observedTarget: Element | null = null;
-
     const update = () => {
-      if (!hasBanner) {
-        if (previous !== true) { previous = true; setScrolled(true); }
-        return;
-      }
-      const target = isHome ? document.getElementById('home-business') : document.querySelector('.page-banner');
-      if (target && target !== observedTarget) {
-        if (observedTarget) resize.unobserve(observedTarget);
-        observedTarget = target;
-        resize.observe(target);
-      }
-      const headerBottom = header.getBoundingClientRect().bottom || header.offsetHeight || 68;
-      const next = target
-        ? (isHome ? target.getBoundingClientRect().top <= headerBottom + 1 : target.getBoundingClientRect().bottom <= headerBottom + 1)
-        : window.scrollY > 40;
+      const next = window.scrollY + 1 >= threshold;
       if (next === previous) return;
       previous = next;
       setScrolled(next);
     };
+    const measure = () => {
+      const bounds = business.getBoundingClientRect();
+      threshold = (isHome ? bounds.top : bounds.bottom) + window.scrollY - header.getBoundingClientRect().bottom;
+      update();
+    };
     const scheduleMeasure = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(update);
+      frame = requestAnimationFrame(measure);
     };
-    const resize = new ResizeObserver(scheduleMeasure);
+    measure();
+    const resize = new ResizeObserver(measure);
     resize.observe(header);
-    update();
+    resize.observe(business);
     const hero = document.querySelector('.home-hero');
     if (hero) resize.observe(hero);
-    const main = document.querySelector('main');
-    const mutation = main ? new MutationObserver(scheduleMeasure) : null;
-    mutation?.observe(main!, { childList: true, subtree: true });
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', scheduleMeasure);
     window.addEventListener('pageshow', scheduleMeasure);
     window.addEventListener('hashchange', scheduleMeasure);
-    window.addEventListener('locationchange', scheduleMeasure);
-    window.addEventListener('popstate', scheduleMeasure);
     return () => {
       cancelAnimationFrame(frame);
-      mutation?.disconnect();
       resize.disconnect();
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', scheduleMeasure);
       window.removeEventListener('pageshow', scheduleMeasure);
       window.removeEventListener('hashchange', scheduleMeasure);
-      window.removeEventListener('locationchange', scheduleMeasure);
-      window.removeEventListener('popstate', scheduleMeasure);
     };
-  }, [isHome, hasBanner, path]);
+  }, [isHome, path]);
 
   useLayoutEffect(() => {
     const nav = navRef.current;
@@ -178,14 +135,12 @@ export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean
     type Position = { x: number; y: number; width: number };
     const positions = new Map<HTMLElement, Position>();
     let targets: { item: HTMLElement; left: number; right: number; position: Position }[] = [];
-    let lastPosition: Position | null = persistedIndicatorPos.current;
+    let lastPosition: Position | null = null;
     let destination: Position | null = null;
-    let suppressedItem: HTMLElement | null = null;
     const position = (target: Position | null) => {
       if (!target) return;
-      if (lastPosition?.x === target.x && lastPosition.y === target.y && lastPosition.width === target.width && indicator.style.getPropertyValue('--nav-indicator-width')) return;
+      if (lastPosition?.x === target.x && lastPosition.y === target.y && lastPosition.width === target.width) return;
       lastPosition = target;
-      persistedIndicatorPos.current = target;
       indicator.style.setProperty('--nav-indicator-x', `${target.x}px`);
       indicator.style.setProperty('--nav-indicator-y', `${target.y}px`);
       indicator.style.setProperty('--nav-indicator-width', `${target.width}px`);
@@ -225,7 +180,7 @@ export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean
       destination = target;
       const visible = target ? 'true' : 'false';
       if (indicator.dataset.visible !== visible) indicator.dataset.visible = visible;
-      if (!target || instant || !lastPosition) {
+      if (!target || instant || reduced || !lastPosition) {
         stopMotion();
         position(target);
         return;
@@ -264,10 +219,10 @@ export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean
       if (hovered) delete hovered.dataset.hovered;
       hovered = null;
     };
-    const measure = (glideFromPrevious = false) => {
+    const measure = () => {
       cancelAnimationFrame(frame);
-      if (!glideFromPrevious) stopMotion();
-      if (!glideFromPrevious) indicator.dataset.ready = 'false';
+      stopMotion();
+      indicator.dataset.ready = 'false';
       positions.clear();
       targets = [];
       const bounds = nav.getBoundingClientRect();
@@ -279,12 +234,13 @@ export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean
         positions.set(item, value);
         targets.push({ item, left: target.left, right: target.right, position: value });
       });
-      if (hovered && hovered !== suppressedItem && input === 'pointer') hovered.dataset.hovered = 'true';
-      render(!glideFromPrevious);
+      if (hovered && input === 'pointer') hovered.dataset.hovered = 'true';
+      render(true);
       frame = requestAnimationFrame(() => {
         indicator.getBoundingClientRect();
         indicator.dataset.ready = 'true';
-        if (pointerX === null && input !== 'keyboard' && !glideFromPrevious) {
+        // A new document may establish :hover only after React has inserted the links.
+        if (pointerX === null && input !== 'keyboard') {
           clearHover();
           hovered = itemFor(nav.querySelector('.chrome-nav__item:hover'));
           input = hovered ? 'pointer' : 'rest';
@@ -296,35 +252,23 @@ export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean
     const pointerMove = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
       const item = itemFor(event.target);
-      if (item !== suppressedItem) suppressedItem = null;
       if (hovered !== item) {
         clearHover();
         hovered = item;
       }
-      if (hovered && hovered !== suppressedItem && hovered.dataset.hovered !== 'true') hovered.dataset.hovered = 'true';
+      if (hovered && hovered.dataset.hovered !== 'true') hovered.dataset.hovered = 'true';
       input = 'pointer';
       pointerX = event.clientX;
       inDropdown = event.target instanceof Element && Boolean(event.target.closest('.chrome-nav__dropdown'));
       render();
     };
     const pointerLeave = () => {
-      suppressedItem = null;
       clearHover();
       if (input === 'pointer') {
         focused = document.activeElement?.matches(':focus-visible') ? itemFor(document.activeElement) : null;
         input = focused ? 'keyboard' : 'rest';
       }
       render();
-    };
-    const onNavClick = (event: MouseEvent) => {
-      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
-      if (!link) return;
-      const item = itemFor(link);
-      if (item && link.closest('.chrome-nav__dropdown')) {
-        suppressedItem = item;
-        delete item.dataset.hovered;
-        inDropdown = false;
-      }
     };
     const focusIn = (event: FocusEvent) => {
       if (!(event.target instanceof Element) || !event.target.matches(':focus-visible')) return;
@@ -358,20 +302,14 @@ export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean
       input = focused ? 'keyboard' : hovered ? 'pointer' : 'rest';
       measure();
     };
-    const hasPreviousPos = Boolean(persistedIndicatorPos.current);
-    if (hasPreviousPos) {
-      clearHover();
-      input = focused ? 'keyboard' : 'rest';
-    }
-    measure(hasPreviousPos);
-    const resize = new ResizeObserver(() => measure(false));
+    measure();
+    const resize = new ResizeObserver(measure);
     resize.observe(nav);
     nav.querySelectorAll('.chrome-nav__row > a').forEach((link) => resize.observe(link));
     nav.addEventListener('pointerover', pointerMove);
     nav.addEventListener('pointermove', pointerMove);
     nav.addEventListener('pointerdown', pointerMove);
     nav.addEventListener('pointerleave', pointerLeave);
-    nav.addEventListener('click', onNavClick);
     nav.addEventListener('focusin', focusIn);
     nav.addEventListener('focusout', focusOut);
     nav.addEventListener('keydown', keyDown);
@@ -387,14 +325,13 @@ export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean
       nav.removeEventListener('pointermove', pointerMove);
       nav.removeEventListener('pointerdown', pointerMove);
       nav.removeEventListener('pointerleave', pointerLeave);
-      nav.removeEventListener('click', onNavClick);
       nav.removeEventListener('focusin', focusIn);
       nav.removeEventListener('focusout', focusOut);
       nav.removeEventListener('keydown', keyDown);
       window.removeEventListener('pagehide', pageHide);
       window.removeEventListener('pageshow', pageShow);
     };
-  }, [mobile, path, reduced, locale]);
+  }, [mobile, path, reduced]);
 
   useEffect(() => {
     const closeMenu = () => {
@@ -438,7 +375,7 @@ export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean
   return <header ref={headerRef} onBlur={(event) => { if (menuOpen && !event.currentTarget.contains(event.relatedTarget as Node | null)) setMenuOpen(false); }} className={`chrome-header${transparent ? ' chrome-header--transparent' : ''}${menuReady ? ' chrome-header--menu-ready' : ''}${menuOpen ? ' chrome-header--open' : ''}`}>
     <div className="chrome-header__inner">
       <Brand light={transparent} />
-      <nav ref={navRef} id="main-navigation" className="chrome-nav" aria-label={pick('主导航', 'Main navigation')} inert={mobile && !menuOpen} aria-hidden={mobile && !menuOpen ? true : undefined} onClick={(event) => {
+      <nav ref={navRef} id="main-navigation" className="chrome-nav" aria-label="主导航" inert={mobile && !menuOpen} aria-hidden={mobile && !menuOpen ? true : undefined} onClick={(event) => {
         if (!mobile || !menuOpen || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         if (!(event.target instanceof Element) || !event.target.closest('a[href]')) return;
         setMenuOpen(false);
@@ -447,8 +384,7 @@ export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean
       }}>
         <span ref={indicatorRef} className="chrome-nav__indicator" aria-hidden="true" />
         {navigation.map((item, index) => {
-          const itemTitle = isEn ? (navTitlesEn[item.href] || item.title) : item.title;
-          const children = childrenFor(item.href, primaryServices, primaryPlatforms, isEn);
+          const children = childrenFor(item.href);
           const submenuId = `navigation-submenu-${index}`;
           const active = item.href === '/' ? isHome : path === item.href
             || children.some((child) => child.href === path)
@@ -458,140 +394,43 @@ export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean
             || (item.href === '/contact.html' && path === '/rczp.html');
           return <div className={`chrome-nav__item${expanded === item.href ? ' chrome-nav__item--expanded' : ''}`} key={item.href}>
             <div className="chrome-nav__row">
-              <a href={item.href} aria-current={active ? 'page' : undefined}>{itemTitle}</a>
-              {children.length > 0 && <button className="chrome-nav__expand" aria-label={isEn ? `${expanded === item.href ? 'Collapse' : 'Expand'} ${itemTitle} submenu` : `${expanded === item.href ? '收起' : '展开'}${itemTitle}子栏目`} aria-expanded={expanded === item.href} aria-controls={submenuId} onClick={() => setExpanded((current) => current === item.href ? '' : item.href)}><Icon name="arrow" /></button>}
+              <a href={item.href} aria-current={active ? 'page' : undefined}>{item.title}</a>
+              {children.length > 0 && <button className="chrome-nav__expand" aria-label={`${expanded === item.href ? '收起' : '展开'}${item.title}子栏目`} aria-expanded={expanded === item.href} aria-controls={submenuId} onClick={() => setExpanded((current) => current === item.href ? '' : item.href)}><Icon name="arrow" /></button>}
             </div>
             {children.length > 0 && <div id={submenuId} className="chrome-nav__dropdown" inert={mobile && expanded !== item.href} aria-hidden={mobile && expanded !== item.href ? true : undefined}><div className="chrome-nav__dropdown-content"><div className="chrome-nav__dropdown-links">{children.map((child) => <a href={child.href} key={child.href}>{child.title}</a>)}</div></div></div>}
           </div>;
         })}
       </nav>
-      <div className="chrome-header__actions">
-        <button
-          type="button"
-          className="chrome-lang-switch"
-          onClick={toggleLocale}
-          aria-label={pick('切换为英文 (Switch to English)', 'Switch to Chinese (切换为中文)')}
-          title={pick('Switch to English', '切换为中文')}
-        >
-          <span className="chrome-lang-switch__item" data-active={!isEn}>中</span>
-          <span className="chrome-lang-switch__sep" aria-hidden="true">/</span>
-          <span className="chrome-lang-switch__item" data-active={isEn}>EN</span>
-        </button>
-        <a className="chrome-header__phone" href="/message.html" aria-label={pick('开始合作', "Let's Talk")}><span>{pick('开始合作', "Let's Talk")}</span><Icon name="arrow" /></a>
-      </div>
-      <button ref={menuRef} className="chrome-menu-button" aria-label={menuOpen ? pick('关闭导航', 'Close menu') : pick('打开导航', 'Open menu')} aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => { setMenuReady(true); setMenuOpen((current) => !current); }}><span className="chrome-menu-button__icon" aria-hidden="true"><span /><span /><span /></span></button>
+      <a className="chrome-header__phone" href="/message.html" aria-label="开始合作"><span>开始合作</span><Icon name="arrow" /></a>
+      <button ref={menuRef} className="chrome-menu-button" aria-label={menuOpen ? '关闭导航' : '打开导航'} aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => { setMenuReady(true); setMenuOpen((current) => !current); }}><span className="chrome-menu-button__icon" aria-hidden="true"><span /><span /><span /></span></button>
     </div>
   </header>;
 }
 
 export function Footer() {
-  const { isEn, pick } = useLanguage();
-  const { site, primaryServices, primaryPlatforms } = useSiteData();
-  const mediaCache = useMediaCacheConfig();
-  const { company } = site;
-  const footerQrSrc = resolveMediaUrl(company.wechatQr, { kind: 'image' }, mediaCache) || company.wechatQr;
-  const aboutLinks = getAboutLinks(isEn);
-  const contactLinks = getContactLinks(isEn);
   const columns = [
-    { title: pick('业务板块', 'Services'), href: businessPageHref, links: primaryServices.map((service) => ({ title: service.shortTitle, href: serviceSectionHref(service.id) })) },
-    { title: pick('技术平台', 'Platforms'), href: '/platforms.html', links: primaryPlatforms.map((platform) => ({ title: platform.title, href: `/platforms.html#${platform.id}` })) },
-    { title: pick('关于智帆', 'About'), href: '/about.html', links: aboutLinks },
-    { title: pick('携手合作', 'Partner'), href: '/contact.html', links: contactLinks },
+    { title: '业务板块', href: businessPageHref, links: primaryServices.map((service) => ({ title: service.shortTitle, href: serviceSectionHref(service.id) })) },
+    { title: '技术平台', href: '/platforms.html', links: primaryPlatforms.map((platform) => ({ title: platform.title, href: `/platforms.html#${platform.id}` })) },
+    { title: '关于智帆', href: '/about.html', links: aboutLinks },
+    { title: '携手合作', href: '/contact.html', links: contactLinks },
   ];
   return <footer className="chrome-footer">
     <div className="chrome-footer__top container"><Brand light /><p className="chrome-footer__vision">{company.vision}</p></div>
     <div className="chrome-footer__main container">
-      <div className="chrome-footer__columns">{columns.map((column) => <section key={column.href} className="chrome-footer__column"><h3><a href={column.href}>{column.title}</a></h3>{column.links.map((link) => <a href={link.href} key={link.href}>{link.title}</a>)}</section>)}</div>
-      <div className="chrome-footer__contact">
-        <h3>{company.name}</h3>
-        <p>{company.tagline}</p>
-        <p>{company.location}</p>
-        {company.address && <p>{company.address}</p>}
-        {company.phone && <p><a href={`tel:${company.phone.replace(/[^+\d]/g, '')}`}>{pick('电话：', 'Tel: ')}{company.phone}</a></p>}
-        {company.email && <p><a href={`mailto:${company.email}`}>{pick('邮箱：', 'Email: ')}{company.email}</a></p>}
-        {company.wechatQr && <div className="chrome-footer__qr-inline"><img src={footerQrSrc} alt={company.wechatLabel || pick('官方微信二维码', 'Official WeChat QR Code')} loading="lazy" width="96" height="96" onError={(e) => { const next = markMediaFailedAndGetFallback(e.currentTarget.currentSrc || footerQrSrc, company.wechatQr); if (next && e.currentTarget.src !== next) e.currentTarget.src = next; }} /><span>{company.wechatLabel || pick('扫码联系我们', 'Scan to connect')}</span></div>}
-        <a className="chrome-footer__cta" href="/message.html">{pick('聊聊你的项目', 'Discuss Your Project')} <span aria-hidden="true">↗</span></a>
-      </div>
+      <div className="chrome-footer__columns">{columns.map((column) => <section key={column.title} className="chrome-footer__column"><h3><a href={column.href}>{column.title}</a></h3>{column.links.map((link) => <a href={link.href} key={link.href}>{link.title}</a>)}</section>)}</div>
+      <div className="chrome-footer__contact"><h3>{company.name}</h3><p>{company.tagline}</p><p>{company.location}</p><a className="chrome-footer__cta" href="/message.html">聊聊你的项目 <span aria-hidden="true">↗</span></a></div>
     </div>
-    <div className="chrome-footer__bottom container">
-      <span className="chrome-footer__copyright">
-        <span>{pick(`版权所有 © ${new Date().getFullYear()} ${company.name}`, `© ${new Date().getFullYear()} ${company.name}. All rights reserved.`)}</span>
-        {company.icp && <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{company.icp}</a>}
-        {company.publicSecurityFiling && <span>{company.publicSecurityFiling}</span>}
-      </span>
-      <span>{company.footerMotto || pick('创意 · 技术 · 全球视野', 'Creativity · Technology · Global Vision')}</span>
-    </div>
+    <div className="chrome-footer__bottom container"><span>版权所有 © {new Date().getFullYear()} {company.name}</span><span>创意 · 技术 · 全球视野</span></div>
   </footer>;
 }
 
 export function ContactWidget() {
   const { reduced } = useMotionPreference();
-  const { pick } = useLanguage();
-  const { site } = useSiteData();
-  const mediaCache = useMediaCacheConfig();
-  const { company } = site;
-  const widgetQrSrc = resolveMediaUrl(company.wechatQr, { kind: 'image' }, mediaCache) || company.wechatQr;
-  const [qrOpen, setQrOpen] = useState(false);
-  const [canScrollTop, setCanScrollTop] = useState(false);
-  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches);
-  const [pathname, setPathname] = useState(() => window.location.pathname);
-  const toolsRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const onScroll = () => setCanScrollTop(window.scrollY > 320);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 900px)');
-    const onMq = () => setMobile(mq.matches);
-    const onLoc = () => setPathname(window.location.pathname);
-    mq.addEventListener('change', onMq);
-    window.addEventListener('locationchange', onLoc);
-    window.addEventListener('popstate', onLoc);
-    return () => {
-      mq.removeEventListener('change', onMq);
-      window.removeEventListener('locationchange', onLoc);
-      window.removeEventListener('popstate', onLoc);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!qrOpen) return;
-    const onOutside = (event: PointerEvent) => {
-      if (!toolsRef.current?.contains(event.target as Node)) setQrOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setQrOpen(false);
-    };
-    window.addEventListener('pointerdown', onOutside);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('pointerdown', onOutside);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [qrOpen]);
-
-  const showPhone = !mobile && Boolean(company.phone);
-  const showWechat = Boolean(company.wechatQr);
-  const showChat = !mobile && pathname !== '/message.html';
-  const hasVisibleTools = showPhone || showWechat || showChat || canScrollTop;
-
   return <>
-    {hasVisibleTools && <div ref={toolsRef} className="chrome-tools" aria-label={pick('快捷操作', 'Quick actions')}>
-      {showPhone && <a href={`tel:${company.phone.replace(/[^+\d]/g, '')}`} title={pick(`电话咨询：${company.phone}`, `Call: ${company.phone}`)} aria-label={pick(`拨打咨询电话 ${company.phone}`, `Call ${company.phone}`)}><Icon name="phone" /></a>}
-      {showWechat && <button type="button" aria-label={pick('扫码联系', 'WeChat QR Code')} aria-expanded={qrOpen} onClick={() => setQrOpen((v) => !v)}><Icon name="qr" /></button>}
-      {showChat && <a href="/message.html" title={pick('提交合作需求', 'Submit Project Brief')} aria-label={pick('填写合作需求', 'Fill out project brief')}><Icon name="chat" /></a>}
-      {canScrollTop && <button type="button" title={pick('返回顶部', 'Back to top')} aria-label={pick('返回顶部', 'Back to top')} onClick={() => smoothScrollToTop({ immediate: reduced })}><Icon name="up" /></button>}
-      {showWechat && qrOpen && <div className="chrome-tools__qr" role="dialog" aria-label={pick('微信二维码', 'WeChat QR Code')}>
-        <button type="button" className="chrome-tools__qr-close" aria-label={pick('关闭二维码', 'Close QR dialog')} onClick={() => setQrOpen(false)}><Icon name="close" /></button>
-        <strong>{company.shortName}</strong>
-        <img src={widgetQrSrc} alt={company.wechatLabel || pick('官方二维码', 'Official QR Code')} onError={(e) => { const next = markMediaFailedAndGetFallback(e.currentTarget.currentSrc || widgetQrSrc, company.wechatQr); if (next && e.currentTarget.src !== next) e.currentTarget.src = next; }} />
-        <span>{company.wechatLabel || pick('扫码联系我们', 'Scan to connect')}</span>
-      </div>}
-    </div>}
-    <div className="chrome-mobile-contact"><a href="/">{pick('首页', 'Home')}</a><a href="/products_1/2.html">{pick('代表作品', 'Works')}</a><a href="/message.html"><Icon name="chat" />{pick('合作需求', 'Inquire')}</a></div>
+    <div className="chrome-tools" aria-label="快捷操作">
+      <a href="/message.html" aria-label="填写合作需求"><Icon name="chat" /></a>
+      <button aria-label="返回顶部" onClick={() => window.scrollTo({top:0,behavior:reduced ? 'instant' : 'smooth'})}><Icon name="up" /></button>
+    </div>
+    <div className="chrome-mobile-contact"><a href="/">首页</a><a href="/products_1/2.html">代表作品</a><a href="/message.html"><Icon name="chat" />合作需求</a></div>
   </>;
 }

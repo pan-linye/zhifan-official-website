@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { MailService } from './mail.mjs';
 
 type Mail = {
-  from: { name: string; address: string }; to: string; subject: string; text: string; html?: string;
+  from: { name: string; address: string }; to: string; subject: string; text: string;
   disableFileAccess: boolean; disableUrlAccess: boolean;
 };
 type Delivery = { accepted?: (string | { address: string })[]; rejected?: unknown[] };

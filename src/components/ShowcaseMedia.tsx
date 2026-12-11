@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MediaImage } from './Media';
 import { useBackgroundVideoBudget, useMotionPreference } from './MotionPreference';
-import { useLanguage } from '../i18n/LanguageContext';
-import { markMediaFailedAndGetFallback, resolveMediaUrl, useMediaCacheConfig } from '../utils/ossMedia';
 import './showcase-media.css';
 
 type ShowcaseMediaProps = {
@@ -20,11 +18,6 @@ type PlaybackState = 'idle' | 'loading' | 'playing' | 'paused' | 'blocked' | 'er
 // Keep an empty video element available for a direct playback gesture. Its source
 // and decoder exist only while this visible demonstration is allowed to run.
 function ShowcasePlayback({ source, eligible }: { source: string; eligible: boolean }) {
-  const { pick } = useLanguage();
-  const mediaCache = useMediaCacheConfig();
-  const [fallbackSource, setFallbackSource] = useState<string | null>(null);
-  useEffect(() => { setFallbackSource(null); }, [source]);
-  const effectiveSource = fallbackSource ?? (resolveMediaUrl(source, { kind: 'video' }, mediaCache) || source);
   const video = useRef<HTMLVideoElement>(null);
   const runtime = useRef({ alive: true, request: 0, failed: false, position: 0 });
   const pending = useRef<(() => void) | null>(null);
@@ -122,8 +115,8 @@ function ShowcasePlayback({ source, eligible }: { source: string; eligible: bool
     // A manual retry must reach play() in this click task, rather than waiting
     // for a state-driven mount, a poster request or an asynchronous effect.
     try {
-      if (element.getAttribute('src') !== effectiveSource) {
-        element.src = effectiveSource;
+      if (element.getAttribute('src') !== source) {
+        element.src = source;
         if (element.readyState >= HTMLMediaElement.HAVE_METADATA) restorePosition();
         else element.addEventListener('loadedmetadata', restorePosition, { once: true });
       } else if (element.error) element.load();
@@ -139,7 +132,7 @@ function ShowcasePlayback({ source, eligible }: { source: string; eligible: bool
         commit();
       }).catch(reject);
     } catch (error) { reject(error); }
-  }, [cancelPending, fail, effectiveSource]);
+  }, [cancelPending, fail, source]);
 
   useEffect(() => {
     runtime.current.alive = true;
@@ -165,9 +158,7 @@ function ShowcasePlayback({ source, eligible }: { source: string; eligible: bool
   const running = canRun && (state === 'loading' || state === 'playing');
   const needsAction = eligible && (paused || !backgroundVideo || state === 'blocked' || state === 'error');
   const controlVisible = needsAction || running;
-  const label = running
-    ? state === 'loading' ? pick('取消载入演示', 'Cancel loading') : pick('暂停演示', 'Pause demo')
-    : state === 'error' ? pick('重试播放', 'Retry') : pick('播放演示', 'Play demo');
+  const label = running ? state === 'loading' ? '取消载入演示' : '暂停演示' : state === 'error' ? '重试播放' : '播放演示';
   const toggle = () => {
     if (!available.current || document.hidden) return;
     if (running) {
@@ -186,21 +177,13 @@ function ShowcasePlayback({ source, eligible }: { source: string; eligible: bool
 
   return <div className="showcase-media__playback" data-state={state} data-running={running}>
     <video ref={video} className="showcase-media__video" data-visible={hasFrame && canRun} muted playsInline loop preload="none" disablePictureInPicture aria-hidden="true" tabIndex={-1} onError={(event) => {
-      if (allowed.current && available.current && !document.hidden && event.currentTarget === video.current && event.currentTarget.hasAttribute('src') && event.currentTarget.error) {
-        const cur = event.currentTarget.getAttribute('src') || undefined;
-        const fb = markMediaFailedAndGetFallback(cur, source);
-        if (fb && fb !== cur) {
-          setFallbackSource(fb);
-          return;
-        }
-        fail();
-      }
+      if (allowed.current && available.current && !document.hidden && event.currentTarget === video.current && event.currentTarget.hasAttribute('src') && event.currentTarget.error) fail();
     }} />
     {eligible && <button type="button" className="showcase-media__control" data-visible={controlVisible} onClick={toggle} aria-label={label} disabled={!controlVisible}>
       {state === 'loading' && running ? <span className="showcase-media__spinner" aria-hidden="true" /> : <svg viewBox="0 0 20 20" aria-hidden="true">{running ? <path d="M5 4h3v12H5zm7 0h3v12h-3z" /> : <path d="m7 4 9 6-9 6Z" />}</svg>}
-      <span>{running ? state === 'loading' ? pick('载入中', 'Loading') : pick('暂停', 'Pause') : label}</span>
+      <span>{running ? state === 'loading' ? '载入中' : '暂停' : label}</span>
     </button>}
-    <span className="showcase-media__announcement" role="status">{eligible && state === 'loading' ? pick('正在载入演示', 'Loading demo') : eligible && state === 'error' ? pick('演示暂时无法播放，可重试', 'Demo unavailable, click to retry') : eligible && state === 'blocked' ? pick('点击播放演示', 'Click to play demo') : ''}</span>
+    <span className="showcase-media__announcement" role="status">{eligible && state === 'loading' ? '正在载入演示' : eligible && state === 'error' ? '演示暂时无法播放，可重试' : eligible && state === 'blocked' ? '点击播放演示' : ''}</span>
   </div>;
 }
 
