@@ -25,10 +25,10 @@ export const media = {
   heroImages: ['/company/hero-brand.webp', '/company/hero-production.webp', '/company/hero-global.webp'],
   heroVideos: [] as string[],
   heroArtwork: ['/company/novadrama-works-20261207/bespoke.webp', '/company/novadrama-works-20261207/hollow-walls.webp', '/company/novadrama-works-20261207/mad-queen.webp', '/company/novadrama-works-20261207/red-sand.webp', '/company/novadrama-works-20261207/garage-shadow.webp', '/company/novadrama-works-20261207/white-robed.webp'],
-  serviceImages: { training: '/company/business-refresh-20261207/training.webp', ai: '/company/business-refresh-20261207/ai.webp', distribution: '/company/business-refresh-20261207/distribution.webp', youth: '/company/business-refresh-20261207/youth-digital-art.webp', marketplace: '/company/platform-20261207/fragrance-poster.webp', film: '/company/business-refresh-20261207/film.webp' } satisfies Record<ServiceKey,string>,
-  // 科创使用数位绘画题材配图；作品海报直接取自 NOVADRAMAS。
-  homeServiceImages: { training: '/company/business-refresh-20261207/training.webp', ai: '/company/business-refresh-20261207/ai.webp', distribution: '/company/business-refresh-20261207/distribution.webp', youth: '/company/business-refresh-20261207/youth-digital-art.webp', marketplace: '/company/platform-20261207/fragrance-poster.webp', film: '/company/business-refresh-20261207/film.webp' } satisfies Record<ServiceKey,string>,
-  serviceImageNotes: { training: '影视创作流程 · AI 概念示意', ai: '戏笙真实画布 · 人物、场景与品牌参考', distribution: 'NOVADRAMAS 实际界面 · 精选短剧片库', youth: '数位绘画创作 · 场景配图', marketplace: '品牌创作服务 · AI 视觉概念', film: '《疯人院的女王》与《车库暗影》· 作品视觉' } as Partial<Record<ServiceKey,string>>,
+  serviceImages: { training: '/company/business-refresh-20261207/training.webp', ai: '/company/business-refresh-20261207/ai.webp', distribution: '/company/business-refresh-20261207/distribution.webp', youth: '/company/business-refresh-20261207/youth-digital-art.webp', marketplace: '/company/platform-20261207/fragrance-poster.webp', film: '/company/services-refined/film.webp' } satisfies Record<ServiceKey,string>,
+  // 科创使用数位绘画题材配图；作品海报直接取自 NOVADRAMAS；影视制作使用独立片场摄影避免与下方代表作品重复。
+  homeServiceImages: { training: '/company/business-refresh-20261207/training.webp', ai: '/company/business-refresh-20261207/ai.webp', distribution: '/company/business-refresh-20261207/distribution.webp', youth: '/company/business-refresh-20261207/youth-digital-art.webp', marketplace: '/company/platform-20261207/fragrance-poster.webp', film: '/company/services-refined/film.webp' } satisfies Record<ServiceKey,string>,
+  serviceImageNotes: { training: '影视创作流程 · AI 概念示意', ai: '戏笙真实画布 · 人物、场景与品牌参考', distribution: 'NOVADRAMAS 实际界面 · 精选短剧片库', youth: '数位绘画创作 · 场景配图', marketplace: '品牌创作服务 · AI 视觉概念', film: '影视拍摄与 AI 视听制作 · 场景配图' } as Partial<Record<ServiceKey,string>>,
   caseImages: {
     bespoke: '/company/novadrama-works-20261207/bespoke.webp',
     'hollow-walls': '/company/novadrama-works-20261207/hollow-walls.webp',
@@ -50,7 +50,7 @@ export const media = {
     'deadly-gamble': '/company/novadrama-works-20261207/deadly-gamble.webp',
     'panda-thief': '/company/novadrama-works-20261207/panda-thief.webp',
   } as Record<string,string>,
-  caseVideos: {} as Record<string,string>, companyPoster: '/company/alliance.webp', companyPosterAlt: '智帆企业介绍资料中的园区景观', companyPosterCaption: '开放合作 · 共创产业生态', companyVideo: '',
+  caseVideos: {} as Record<string,string>, companyPoster: '/company/alliance.png', companyPosterAlt: '智帆企业介绍资料中的园区景观', companyPosterCaption: '开放合作 · 共创产业生态', companyVideo: '',
   partnerLogos: [] as string[], honors: [] as string[], wechatQr: '', consultant: '',
   innerBanner: '/company/hero-brand.webp', innerBanners: {} as Record<string,string>,
 };

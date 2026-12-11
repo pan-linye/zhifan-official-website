@@ -8,6 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "mail:server": "node --env-file-if-exists=.env --env-file-if-exists=.env.local server/contact.mjs",
+    "oss:sync": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/publish-oss-assets.mjs",
+    "oss:verify": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/publish-oss-assets.mjs --verify-only",
     "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local server/site.mjs"
   },
   "dependencies": {

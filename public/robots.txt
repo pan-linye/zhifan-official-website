@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /news-admin.html
+Disallow: /api/

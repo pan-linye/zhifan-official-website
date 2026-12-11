@@ -3,10 +3,11 @@ import { company } from '../../data/site';
 // 企业介绍第 1、3、21—28 页；公共公司与业务信息统一来自 site.ts。
 export const introduction = company.summary;
 export const companyTabs = [
-  { title: '关于我们', href: '/about.html', key: 'about' },
-  { title: '发展节点', href: '/history.html', key: 'history' },
-  { title: '新闻动态', href: '/news.html', key: 'news' },
-  { title: '生态合作', href: '/hzhb.html', key: 'partners' },
+  { title: '关于我们', href: '#company-about', key: 'about', targetId: 'company-about' },
+  { title: '核心团队', href: '#company-team', key: 'team', targetId: 'company-team' },
+  { title: '发展节点', href: '#company-history', key: 'history', targetId: 'company-history' },
+  { title: '新闻动态', href: '#company-news', key: 'news', targetId: 'company-news' },
+  { title: '生态合作', href: '#company-partners', key: 'partners', targetId: 'company-partners' },
 ];
 export const contactTabs = [
   { title: '联系我们', href: '/contact.html', key: 'contact' },
@@ -28,7 +29,7 @@ export const alliance = {
   description: '由智帆牵头，联合上下游共建数字内容出海生态，让内容、工具、平台与渠道彼此连接。',
   established: '2026 年 10 月成立',
   foundingMembers: '11 家首批创始成员单位',
-  image: '/company/alliance.webp',
+  image: '/company/alliance.png',
   directions: [
     { title: '影视', description: 'AI 短剧与影视内容' },
     { title: '游戏', description: '互动内容与游戏' },

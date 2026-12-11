@@ -1,0 +1,79 @@
+[
+  {
+    "id": "ni-huijie",
+    "name": "倪慧杰",
+    "role": "总监",
+    "englishRole": "EXECUTIVE DIRECTOR",
+    "tier": "executive",
+    "avatar": "",
+    "bio": "战略规划、产品矩阵与出海产业生态统筹",
+    "order": 10,
+    "status": "published"
+  },
+  {
+    "id": "yu-lizhou",
+    "name": "郁历舟",
+    "role": "总经理",
+    "englishRole": "GENERAL MANAGER",
+    "tier": "executive",
+    "avatar": "",
+    "bio": "公司全面经营管理与多业务协同推进",
+    "order": 20,
+    "status": "published"
+  },
+  {
+    "id": "xiong-feiyang",
+    "name": "熊飞杨",
+    "role": "技术总监",
+    "englishRole": "TECHNOLOGY & R&D",
+    "tier": "lead",
+    "avatar": "",
+    "bio": "AIGC 视听技术体系与模型应用",
+    "order": 30,
+    "status": "published"
+  },
+  {
+    "id": "liu-wenlong",
+    "name": "刘文龙",
+    "role": "AI培训部长",
+    "englishRole": "AI FILM TRAINING",
+    "tier": "lead",
+    "avatar": "",
+    "bio": "产教融合与 AI 影视职业实训",
+    "order": 40,
+    "status": "published"
+  },
+  {
+    "id": "lin-jiawei",
+    "name": "林佳伟",
+    "role": "软件开发总监",
+    "englishRole": "SOFTWARE ENGINEERING",
+    "tier": "lead",
+    "avatar": "",
+    "bio": "自研平台架构与软件系统研发",
+    "order": 50,
+    "status": "published"
+  },
+  {
+    "id": "xu-ziyi",
+    "name": "徐子诒",
+    "role": "行政主管",
+    "englishRole": "OPERATIONS & ADMIN",
+    "tier": "lead",
+    "avatar": "",
+    "bio": "组织协同、人才保障与综合运营",
+    "order": 60,
+    "status": "published"
+  },
+  {
+    "id": "huang-hailu",
+    "name": "黄海露",
+    "role": "青少年AI培训",
+    "englishRole": "YOUTH AI EDUCATION",
+    "tier": "lead",
+    "avatar": "",
+    "bio": "青少年 AI 科创课程与实践体系",
+    "order": 70,
+    "status": "published"
+  }
+]

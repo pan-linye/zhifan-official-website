@@ -1,16 +1,29 @@
 import { HomePage } from './pages/HomePage';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ServicePage, CasePage } from './pages/WorkPage';
-import { PlatformShowcase } from './features/platforms/PlatformShowcase';
-import { BusinessOverview } from './features/business/BusinessOverview';
+import { lazy, startTransition, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PageHero } from './components/PageHero';
-import { media } from './data/media';
-import { CompanyPage, ContactPage } from './features/company';
-import { CompanyNewsDetail } from './features/company/CompanyNewsDetail';
+import { preloadAndDecodeImage } from './components/Media';
+import { heroFilms, media, referenceBanners } from './data/media';
+import { getPageFilm } from './data/pageFilms';
 import { Header, Footer, ContactWidget } from './components/SiteChrome';
 import { useMotionPreference } from './components/MotionPreference';
-import { BrandIntro } from './components/BrandIntro';
-import { businessPageHref, caseIdByPath, caseStudies, company, serviceAliases, services } from './data/site';
+import { getStickyOffsetForElement, smoothScrollToElement, smoothScrollToHashId, smoothScrollToTop } from './components/anchorScroll';
+import { businessPageHref, caseIdByPath, serviceAliases, services } from './data/site';
+import { SiteDataProvider, useSiteData } from './data/SiteDataContext';
+import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
+
+const loadWorkPage = () => import('./pages/WorkPage');
+const loadPlatformShowcase = () => import('./features/platforms/PlatformShowcase');
+const loadBusinessOverview = () => import('./features/business/BusinessOverview');
+const loadCompanyModule = () => import('./features/company');
+const loadCompanyNewsDetail = () => import('./features/company/CompanyNewsDetail');
+
+const ServicePage = lazy(() => loadWorkPage().then((m) => ({ default: m.ServicePage })));
+const CasePage = lazy(() => loadWorkPage().then((m) => ({ default: m.CasePage })));
+const PlatformShowcase = lazy(loadPlatformShowcase);
+const BusinessOverview = lazy(loadBusinessOverview);
+const CompanyPage = lazy(() => loadCompanyModule().then((m) => ({ default: m.CompanyPage })));
+const ContactPage = lazy(() => loadCompanyModule().then((m) => ({ default: m.ContactPage })));
+const CompanyNewsDetail = lazy(() => loadCompanyNewsDetail().then((m) => ({ default: m.CompanyNewsDetail })));
 
 type SiteLocation = { pathname: string; search: string; hash: string; href: string };
 type NavigationKind = 'push' | 'pop' | 'hash';
@@ -19,7 +32,7 @@ type NavigationEntry = { id: string; scroll?: ScrollPosition };
 const navigationStateKey = '__zhifanNavigation';
 const navigationStorageKey = 'zhifan-navigation-scroll-v1';
 const savedPositionLimit = 80;
-const companyPaths = new Set(['/about.html', '/history.html', '/development.html', '/news.html', '/hzhb.html']);
+const companyPaths = new Set(['/about.html', '/team.html', '/history.html', '/development.html', '/news.html', '/hzhb.html']);
 const contactPaths = new Set(['/contact.html', '/message.html', '/rczp.html']);
 
 function isScrollPosition(value: unknown): value is ScrollPosition {
@@ -57,11 +70,55 @@ function isSitePage(path: string) {
   return path === '/' || path === '/home.html' || path === businessPageHref || path === '/platforms.html' || path === '/products_1/2.html'
     || Boolean(pageGroup(path) || caseIdByPath[path] || serviceAliases[path])
     || services.some((item) => item.href === path)
-    || path.startsWith('/products_dt/') || path.startsWith('/pro_d/') || path.startsWith('/news_dt/');
+    || path.startsWith('/works/') || path.startsWith('/products_dt/') || path.startsWith('/pro_d/') || path.startsWith('/news_dt/');
 }
 
-export function App() {
+function prefetchRouteAssets(pathname: string) {
+  const film = getPageFilm(pathname);
+  if (film?.poster) preloadAndDecodeImage(film.poster);
+  if (pathname === '/' || pathname === '/home.html') {
+    preloadAndDecodeImage(heroFilms[0]?.poster);
+    return;
+  }
+  preloadAndDecodeImage(media.innerBanner);
+  if (pathname === businessPageHref) {
+    void loadBusinessOverview();
+  } else if (pathname === '/platforms.html') {
+    void loadPlatformShowcase();
+  } else if (companyPaths.has(pathname)) {
+    preloadAndDecodeImage(referenceBanners.company);
+    void loadCompanyModule();
+  } else if (contactPaths.has(pathname)) {
+    preloadAndDecodeImage(referenceBanners.contact);
+    void loadCompanyModule();
+  } else if (pathname.startsWith('/news_dt/')) {
+    void loadCompanyNewsDetail();
+  } else if (
+    pathname === '/products_1/2.html'
+    || pathname.startsWith('/works/')
+    || pathname.startsWith('/products_dt/')
+    || pathname.startsWith('/pro_d/')
+    || Boolean(caseIdByPath[pathname] || serviceAliases[pathname])
+    || services.some((item) => item.href === pathname)
+  ) {
+    void loadWorkPage();
+  }
+}
+
+function resolveRouteViewKey(path: string) {
+  if (path === '/' || path === '/home.html') return 'home';
+  if (path === businessPageHref) return 'services';
+  if (path === '/platforms.html') return 'platforms';
+  const group = pageGroup(path);
+  if (group) return group;
+  if (path.startsWith('/news_dt/')) return `news:${path}`;
+  return `work:${path}`;
+}
+
+function AppShell() {
   const { reduced } = useMotionPreference();
+  const { pick } = useLanguage();
+  const { site, works, worksLoaded } = useSiteData();
   const [location, setLocation] = useState(readLocation);
   const currentLocation = useRef(location);
   const initialHashHandled = useRef(false);
@@ -77,8 +134,54 @@ export function App() {
   });
   const path = location.pathname;
   const isHome = path === '/' || path === '/home.html';
-  const legacyCaseId = path.startsWith('/products_dt/') || path.startsWith('/pro_d/') ? path.split('/').pop()?.replace('.html', '') : undefined;
-  const caseId = caseIdByPath[path] || caseStudies.find((item) => item.id === legacyCaseId)?.id;
+  const routeViewKey = resolveRouteViewKey(path);
+  const mainRef = useRef<HTMLElement>(null);
+  const prevRouteViewKey = useRef(routeViewKey);
+  const routeAnimRef = useRef<Animation | null>(null);
+  const matchedWorkId = /^\/(?:works|products_dt|pro_d)\/([a-zA-Z0-9_-]{1,100})\.html$/.exec(path)?.[1];
+  const caseId = caseIdByPath[path] || matchedWorkId;
+
+  // Warm up primary route chunks & hero/banner posters during idle time so top-nav page switches are 0ms instant
+  useEffect(() => {
+    const onLinkIntent = (event: Event) => {
+      const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+      if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+      try {
+        const url = new URL(anchor.href, window.location.href);
+        if (url.origin === window.location.origin && isSitePage(url.pathname)) {
+          prefetchRouteAssets(url.pathname);
+        }
+      } catch { /* Ignore malformed hrefs */ }
+    };
+    document.addEventListener('pointerover', onLinkIntent, { passive: true });
+    document.addEventListener('focusin', onLinkIntent, { passive: true });
+    document.addEventListener('touchstart', onLinkIntent, { passive: true });
+
+    let idleId = 0;
+    const warmTimer = window.setTimeout(() => {
+      const runWarmup = () => {
+        preloadAndDecodeImage(media.innerBanner);
+        heroFilms.forEach((film) => preloadAndDecodeImage(film.poster));
+        void loadBusinessOverview();
+        void loadPlatformShowcase();
+        void loadCompanyModule();
+        void loadWorkPage();
+      };
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(runWarmup, { timeout: 1500 });
+      } else {
+        runWarmup();
+      }
+    }, 650);
+
+    return () => {
+      document.removeEventListener('pointerover', onLinkIntent);
+      document.removeEventListener('focusin', onLinkIntent);
+      document.removeEventListener('touchstart', onLinkIntent);
+      window.clearTimeout(warmTimer);
+      if (idleId && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
+    };
+  }, []);
   useEffect(() => {
     let sequence = 0;
     const originalPushState = window.history.pushState;
@@ -146,8 +249,10 @@ export function App() {
             let id = '';
             try { id = decodeURIComponent(initialLocation.hash.slice(1)); } catch { /* Ignore malformed fragment URLs. */ }
             const target = id ? document.getElementById(id) : null;
-            const headerHeight = document.querySelector('header')?.getBoundingClientRect().height || 0;
-            if (target) window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - headerHeight, behavior: 'instant' });
+            if (target) {
+              const offset = getStickyOffsetForElement(target);
+              window.scrollTo({ top: Math.max(0, target.getBoundingClientRect().top + window.scrollY - offset), behavior: 'instant' });
+            }
           }
         }
         cancelInitialHash();
@@ -186,8 +291,16 @@ export function App() {
     };
     const syncLocation = () => {
       const next = readLocation();
+      const prev = currentLocation.current;
       currentLocation.current = next;
-      setLocation((previous) => previous.href === next.href && !pendingNavigation.current ? previous : next);
+      if (next.pathname !== prev.pathname) {
+        prefetchRouteAssets(next.pathname);
+        startTransition(() => {
+          setLocation((previous) => (previous.href === next.href && !pendingNavigation.current ? previous : next));
+        });
+      } else {
+        setLocation((previous) => (previous.href === next.href && !pendingNavigation.current ? previous : next));
+      }
     };
     // Existing work/platform controls also push history entries. Give every
     // entry its own scroll identity, even when a control copies the old state,
@@ -227,7 +340,7 @@ export function App() {
       const url = new URL(anchor.href, window.location.href);
       const previous = readLocation();
       if (url.origin !== window.location.origin) return;
-      const returningToNews = anchor.hasAttribute('data-news-return') && url.pathname === '/news.html';
+      const returningToNews = anchor.hasAttribute('data-news-return') && (url.pathname === '/news.html' || url.pathname === '/about.html');
       // Cold-opened articles have no list position yet; locate their list row.
       if (returningToNews && !newsListScroll.current && previous.pathname.startsWith('/news_dt/')) {
         const id = previous.pathname.slice('/news_dt/'.length).replace(/\.html$/, '');
@@ -245,10 +358,9 @@ export function App() {
       const next = { pathname: url.pathname, search: url.search, hash: url.hash, href: `${url.pathname}${url.search}${url.hash}` };
       if (next.href === previous.href) {
         if (hashTarget) {
-          const headerHeight = document.querySelector('header')?.getBoundingClientRect().height || 0;
-          window.scrollTo({ top: hashTarget.getBoundingClientRect().top + window.scrollY - headerHeight, behavior: document.documentElement.dataset.motion === 'reduced' ? 'instant' : 'smooth' });
+          smoothScrollToElement(hashTarget, { lockId: hashTarget.id });
         } else if (url.pathname === businessPageHref) {
-          window.scrollTo({ top: 0, behavior: document.documentElement.dataset.motion === 'reduced' ? 'instant' : 'smooth' });
+          smoothScrollToTop();
         }
         return;
       }
@@ -321,31 +433,85 @@ export function App() {
     if (!location.hash || pending?.kind === 'pop' || pending?.revealHash === false) return;
     let id: string;
     try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
-    const target = document.getElementById(id);
-    if (!target) return;
-    const headerHeight = document.querySelector('header')?.getBoundingClientRect().height || 0;
-    window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - headerHeight, behavior: pending?.kind === 'hash' && !reduced ? 'smooth' : 'instant' });
+    return smoothScrollToHashId(id, {
+      immediate: reduced || !pending,
+      lockId: id,
+    });
   }, [location, reduced]);
+  // Smooth compositor-driven entrance animation on page view switches
+  useLayoutEffect(() => {
+    const prevKey = prevRouteViewKey.current;
+    prevRouteViewKey.current = routeViewKey;
+    if (prevKey === routeViewKey || reduced || document.hidden) return;
+    const el = mainRef.current;
+    if (!el || typeof el.animate !== 'function') return;
+    const interrupted = routeAnimRef.current?.playState === 'running';
+    const currentOpacity = interrupted ? getComputedStyle(el).opacity : '0.01';
+    routeAnimRef.current?.cancel();
+    const anim = el.animate(
+      [
+        { opacity: currentOpacity, transform: 'translate3d(0, 8px, 0)' },
+        { opacity: '1', transform: 'translate3d(0, 0, 0)' },
+      ],
+      { duration: 290, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+    routeAnimRef.current = anim;
+    anim.onfinish = () => {
+      if (routeAnimRef.current === anim) routeAnimRef.current = null;
+    };
+  }, [routeViewKey, reduced]);
+  useEffect(() => {
+    const onVis = () => {
+      if (document.hidden && routeAnimRef.current) {
+        routeAnimRef.current.finish();
+        routeAnimRef.current = null;
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  useLayoutEffect(() => () => routeAnimRef.current?.cancel(), []);
   useEffect(() => {
     // 业务页同时管理子项与旧链接标题，避免父级 effect 覆盖已选子项。
     if (services.some((item) => item.href === path) || serviceAliases[path] || path.startsWith('/news_dt/')) return;
-    const pageNames: Record<string, string> = { '/about.html': new URLSearchParams(location.search).get('section') === 'history' ? '发展节点' : '关于我们', '/history.html': '发展节点', '/development.html': '发展节点', '/hzhb.html': '生态合作', '/news.html': '新闻动态', '/contact.html': '联系我们', '/message.html': '项目需求', '/rczp.html': '联系我们', '/products_1/2.html': '代表作品', '/platforms.html': '技术平台' };
-    const service = services.find((item) => item.href === path || item.id === serviceAliases[path]?.category);
-    const project = caseStudies.find((item) => item.id === caseId);
-    const title = isHome ? company.tagline : path === businessPageHref ? '业务板块' : pageNames[path] || service?.title || project?.title || (path.startsWith('/news_dt/') ? '新闻动态' : '页面未找到');
-    document.title = `${title} | ${company.shortName}`;
-  }, [path, location.search, isHome, caseId]);
+    const aboutSection = new URLSearchParams(location.search).get('section');
+    const pageNames: Record<string, string> = {
+      '/about.html': aboutSection === 'history' ? pick('发展节点', 'Our Journey') : aboutSection === 'team' ? pick('核心团队', 'Core Team') : pick('关于我们', 'About Us'),
+      '/team.html': pick('核心团队', 'Core Team'),
+      '/history.html': pick('发展节点', 'Our Journey'),
+      '/development.html': pick('发展节点', 'Our Journey'),
+      '/hzhb.html': pick('生态合作', 'Ecosystem'),
+      '/news.html': pick('新闻动态', 'News & Insights'),
+      '/contact.html': pick('联系我们', 'Contact Us'),
+      '/message.html': pick('项目需求', 'Project Brief'),
+      '/rczp.html': pick('联系我们', 'Contact Us'),
+      '/products_1/2.html': pick('代表作品', 'Selected Works'),
+      '/platforms.html': pick('技术平台', 'Tech Platforms'),
+    };
+    const service = site.services.find((item) => item.href === path || item.id === serviceAliases[path]?.category);
+    const project = works.find((item) => item.id === caseId);
+    const title = isHome
+      ? site.company.tagline
+      : path === businessPageHref
+        ? pick('业务板块', 'Business Segments')
+        : pageNames[path] || service?.title || project?.title || (caseId && !worksLoaded ? pick('代表作品', 'Selected Works') : path.startsWith('/news_dt/') ? pick('新闻动态', 'News & Insights') : pick('页面未找到', 'Page Not Found'));
+    document.title = `${title} | ${site.company.shortName}`;
+  }, [path, location.search, isHome, caseId, site.company.shortName, site.company.tagline, site.services, works, worksLoaded, pick]);
   let page;
+  let hasPageBanner = true;
   if (isHome) page = <HomePage />;
   else if (path === businessPageHref) page = <BusinessOverview />;
-  else if (caseId) page = <CasePage id={caseId} />;
-  else if (path.startsWith('/products_dt/') || path.startsWith('/pro_d/')) page = <CasePage id={path.split('/').pop()?.replace('.html', '') || ''} />;
-  else if (path === '/about.html') page = <CompanyPage section={new URLSearchParams(location.search).get('section') === 'history' ? 'history' : 'about'} />;
+  else if (caseId) { hasPageBanner = false; page = <CasePage id={caseId} />; }
+  else if (path === '/about.html') {
+    const aboutSection = new URLSearchParams(location.search).get('section');
+    page = <CompanyPage section={aboutSection === 'history' ? 'history' : aboutSection === 'team' ? 'team' : 'about'} />;
+  }
+  else if (path === '/team.html') page = <CompanyPage section="team" />;
   else if (path === '/history.html' || path === '/development.html') page = <CompanyPage section="history" />;
-  else if (path === '/platforms.html') page = <div className="work-page work-platforms"><PageHero title="技术平台" english="OUR TECHNOLOGY" image={media.innerBanner} className="work-banner" /><PlatformShowcase /></div>;
+  else if (path === '/platforms.html') page = <div className="work-page work-platforms"><PageHero title={pick('技术平台', 'Tech Platforms')} english="OUR TECHNOLOGY" image={media.innerBanner} className="work-banner" /><PlatformShowcase /></div>;
   else if (path === '/hzhb.html') page = <CompanyPage section="partners" />;
   else if (path === '/news.html') page = <CompanyPage section="news" />;
-  else if (path.startsWith('/news_dt/')) page = <CompanyNewsDetail id={/^\/news_dt\/([a-zA-Z0-9_-]{1,100})\.html$/.exec(path)?.[1] || ''} />;
+  else if (path.startsWith('/news_dt/')) { hasPageBanner = false; page = <CompanyNewsDetail id={/^\/news_dt\/([a-zA-Z0-9_-]{1,100})\.html$/.exec(path)?.[1] || ''} />; }
   else if (path === '/contact.html') page = <ContactPage mode="contact" />;
   else if (path === '/message.html') page = <ContactPage mode="message" />;
   else if (path === '/rczp.html') page = <ContactPage mode="contact" />;
@@ -353,7 +519,12 @@ export function App() {
     const service = services.find((item) => item.href === path);
     const alias = serviceAliases[path];
     if (service || alias || path === '/products_1/2.html') page = <ServicePage category={service?.id || alias?.category || 'all'} initialType={alias?.initialType} />;
-    else page = <div className="empty-page"><h1>页面未找到</h1><p>你访问的页面不存在或已移动。</p><a className="more-link" href="/">返回首页 →</a></div>;
+    else { hasPageBanner = false; page = <div className="empty-page"><h1>{pick('页面未找到', 'Page Not Found')}</h1><p>{pick('你访问的页面不存在或已移动。', 'The page you requested does not exist or has moved.')}</p><a className="more-link" href="/">{pick('返回首页 →', 'Back to Home →')}</a></div>; }
   }
-  return <><Header isHome={isHome} /><main className="site-main">{page}</main><Footer /><ContactWidget /><BrandIntro /></>;
+  const suspenseFallback = <div className="site-route-fallback" aria-busy="true">{!isHome && hasPageBanner && <div className="site-route-fallback__banner" />}</div>;
+  return <><Header isHome={isHome} pathname={path} hasBanner={isHome || hasPageBanner} /><main ref={mainRef} className="site-main"><Suspense fallback={suspenseFallback}>{page}</Suspense></main><Footer /><ContactWidget /></>;
+}
+
+export function App() {
+  return <LanguageProvider><SiteDataProvider><AppShell /></SiteDataProvider></LanguageProvider>;
 }

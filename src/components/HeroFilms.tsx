@@ -1,18 +1,39 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { heroFilms as originalFilms } from '../data/media';
-import { company, heroCopy } from '../data/site';
+import { heroFilms } from '../data/media';
+import { useSiteData } from '../data/SiteDataContext';
 import { MediaImage } from './Media';
 import { useBackgroundVideoBudget, useMotionPreference } from './MotionPreference';
+import { useLanguage } from '../i18n/LanguageContext';
+import { trText } from '../i18n/translations';
+import { markMediaFailedAndGetFallback, resolveMediaUrl, useMediaCacheConfig } from '../utils/ossMedia';
 import './hero-films.css';
 
 type FilmState = 'loading' | 'playing' | 'paused' | 'blocked' | 'error';
-const count = originalFilms.length;
+const count = heroFilms.length;
 const wrap = (index: number) => (index + count) % count;
 
 export function HeroFilms({ hidden }: { hidden: boolean }) {
+  const { isEn, pick } = useLanguage();
+  const mediaCache = useMediaCacheConfig();
+  const { site } = useSiteData();
+  const { company, heroCopy } = site;
+  const films = heroFilms.map((film, index) => {
+    const rawTitle = heroCopy[index]?.filmTitle || film.title;
+    const rawSrc = heroCopy[index]?.video || film.src;
+    const rawPoster = heroCopy[index]?.poster || film.poster;
+    return {
+      rawSrc,
+      src: resolveMediaUrl(rawSrc, { kind: 'video' }, mediaCache) || rawSrc,
+      poster: rawPoster,
+      resolvedPoster: resolveMediaUrl(rawPoster, { kind: 'image' }, mediaCache) || rawPoster,
+      title: isEn ? trText(rawTitle) : rawTitle,
+      english: heroCopy[index]?.filmEnglish || film.english,
+    };
+  });
+  const filmsRef = useRef(films);
+  filmsRef.current = films;
   const { reduced, performance: performanceTier, backgroundVideo, resumeBackgroundVideo } = useMotionPreference();
-  const heroFilms = useMemo(() => originalFilms.map((film) => ({ ...film, src: performanceTier === 'lite' ? film.efficientSrc || film.src : film.src })), [performanceTier]);
   const root = useRef<HTMLElement>(null);
   const videos = useRef<(HTMLVideoElement | null)[]>([]);
   const resumeTimes = useRef<number[]>([]);
@@ -121,6 +142,18 @@ export function HeroFilms({ hidden }: { hidden: boolean }) {
     };
     const fail = (error?: unknown) => {
       if (finished || !stillCurrent()) return;
+      const currentSrc = video.getAttribute('src') || undefined;
+      const fb = !(error instanceof DOMException && error.name === 'NotAllowedError')
+        ? markMediaFailedAndGetFallback(currentSrc, filmsRef.current[next]?.rawSrc)
+        : null;
+      if (fb && fb !== currentSrc) {
+        finished = true;
+        clean();
+        pending.current = null;
+        filmsRef.current[next].src = fb;
+        start(next, restart, automatic);
+        return;
+      }
       finished = true;
       clean();
       pending.current = null;
@@ -169,13 +202,13 @@ export function HeroFilms({ hidden }: { hidden: boolean }) {
     // The playback controller owns src so play() stays within the recovery gesture.
     // Inactive films have no source: preload="none" alone does not release a decoder.
     video.preload = 'auto';
-    if (video.getAttribute('src') !== heroFilms[next].src) {
+    if (video.getAttribute('src') !== filmsRef.current[next].src) {
       const position = restart ? 0 : video.hasAttribute('src') ? video.currentTime : resumeTimes.current[next] || 0;
       if (current.framed === next) {
         current.framed = null;
         setFramed(null);
       }
-      video.src = heroFilms[next].src;
+      video.src = filmsRef.current[next].src;
       video.currentTime = position;
     } else if (video.error) video.load();
     if (restart || video.ended) video.currentTime = 0;
@@ -195,7 +228,7 @@ export function HeroFilms({ hidden }: { hidden: boolean }) {
       if (error instanceof DOMException && error.name === 'AbortError' && !stillCurrent()) return;
       fail(error);
     });
-  }, [cancelPending, deferAutomatic, hasFocus, heroFilms, releaseUnused, releaseVideo]);
+  }, [cancelPending, deferAutomatic, hasFocus, releaseUnused, releaseVideo]);
 
   useEffect(() => {
     runtime.current.alive = true;
@@ -251,7 +284,7 @@ export function HeroFilms({ hidden }: { hidden: boolean }) {
     if (canRun) {
       if (!runtime.current.failed) {
         // A recovery click has already started this source within its user gesture.
-        if (pending.current && videos.current[runtime.current.target]?.getAttribute('src') === heroFilms[runtime.current.target].src) return;
+        if (pending.current && videos.current[runtime.current.target]?.getAttribute('src') === filmsRef.current[runtime.current.target].src) return;
         const queued = queuedAdvance.current;
         if (queued !== null) {
           if (!hasFocus()) start(queued, true, true);
@@ -270,7 +303,7 @@ export function HeroFilms({ hidden }: { hidden: boolean }) {
       setFramed(null);
       setState((value) => value === 'loading' || value === 'playing' ? 'paused' : value);
     }
-  }, [canRun, start, cancelPending, deferAutomatic, hasFocus, releaseVideo, heroFilms]);
+  }, [canRun, start, cancelPending, deferAutomatic, hasFocus, releaseVideo]);
 
   useEffect(() => {
     if (!canRun) return;
@@ -327,10 +360,10 @@ export function HeroFilms({ hidden }: { hidden: boolean }) {
   const needsRecovery = eligible && (!backgroundVideo || state === 'blocked' || state === 'error');
   const pauseReason = reduced ? 'reduced-motion' : hidden || !pageActive ? 'background' : !inView ? 'offscreen' : !backgroundVideo ? 'performance' : undefined;
 
-  return <section ref={root} className="home-hero home-film-hero" data-home-running={canRun && state === 'playing'} data-film-state={state} data-film-active={shown} data-film-pause-reason={pauseReason} aria-label="智帆电影影像" aria-roledescription="轮播" tabIndex={0} onKeyDown={onKey} onFocus={onFocus} onBlur={onBlur}>
+  return <section ref={root} className="home-hero home-film-hero" data-home-running={canRun && state === 'playing'} data-film-state={state} data-film-active={shown} data-film-pause-reason={pauseReason} aria-label={pick('智帆电影影像', 'Zhifan Featured Films')} aria-roledescription={pick('轮播', 'carousel')} tabIndex={0} onKeyDown={onKey} onFocus={onFocus} onBlur={onBlur}>
     <h1 className="home-visually-hidden">{company.shortName} · {company.tagline}</h1>
-    {heroFilms.map((film, index) => <MediaImage key={film.poster} className={`home-film__backdrop${shown === index ? ' is-visible' : ''}`} src={film.poster} alt="" loading="eager" loadWhen={index === shown || index === target || (canRun && performanceTier === 'balanced' && state === 'playing' && index === wrap(shown + 1))} fetchPriority={index === shown ? 'high' : 'low'} showRetry={false} />)}
-    {heroFilms.map((film, index) => <video key={film.poster} ref={(element) => { videos.current[index] = element; }} className={`home-film__video${framed === index && !motionPaused ? ' is-visible' : ''}`} poster={index === shown || index === target ? film.poster : undefined} muted playsInline preload="none" loop={false} disablePictureInPicture aria-hidden="true" tabIndex={-1} data-film={film.title} onPlaying={() => {
+    {films.map((film, index) => <MediaImage key={`${index}-${film.poster}`} className={`home-film__backdrop${shown === index ? ' is-visible' : ''}`} src={film.poster} alt="" loading="eager" loadWhen={index === shown || index === target || (canRun && performanceTier === 'balanced' && state === 'playing' && index === wrap(shown + 1))} fetchPriority={index === shown ? 'high' : 'low'} showRetry={false} />)}
+    {films.map((film, index) => <video key={`${index}-${film.rawSrc}`} ref={(element) => { videos.current[index] = element; }} className={`home-film__video${framed === index && !motionPaused ? ' is-visible' : ''}`} poster={index === shown || index === target ? film.resolvedPoster : undefined} muted playsInline preload="none" loop={false} disablePictureInPicture aria-hidden="true" tabIndex={-1} data-film={film.title} onPlaying={() => {
       if (runtime.current.framed === index && runtime.current.target === index) setState('playing');
     }} onWaiting={() => {
       if (runtime.current.framed === index && runtime.current.target === index && allowed.current) setState('loading');
@@ -339,19 +372,26 @@ export function HeroFilms({ hidden }: { hidden: boolean }) {
       if (allowed.current && index === current.shown && index === current.target) start(index + 1, true, true);
     }} onError={(event) => {
       if (index !== runtime.current.target || !event.currentTarget.hasAttribute('src')) return;
+      const currentSrc = event.currentTarget.getAttribute('src') || undefined;
+      const fb = markMediaFailedAndGetFallback(currentSrc, filmsRef.current[index]?.rawSrc);
+      if (fb && fb !== currentSrc) {
+        filmsRef.current[index].src = fb;
+        start(index, false);
+        return;
+      }
       runtime.current.failed = true;
       setState('error');
     }} />)}
     <div className="home-film__veil" aria-hidden="true" />
-    <div aria-live="off">{heroCopy.map((copy, index) => <div key={copy.title} className={`home-film__copy${shown === index ? ' is-active' : ''}`} aria-hidden={shown !== index} inert={shown !== index}>
+    <div aria-live="off">{heroCopy.map((copy, index) => <div key={`${index}-${copy.href}`} className={`home-film__copy${shown === index ? ' is-active' : ''}`} aria-hidden={shown !== index} inert={shown !== index}>
       <p className="home-film__eyebrow">{company.shortName}<span aria-hidden="true"> / </span>{copy.eyebrow}</p>
       <h2>{copy.title}</h2><p className="home-film__description">{copy.description}</p>
       <div className="home-film__action"><a className="home-hero__link" href={copy.href}>{copy.label}<span aria-hidden="true">→</span></a></div>
     </div>)}</div>
-    {heroFilms.map((film, index) => <div key={film.title} className={`home-film__caption${shown === index ? ' is-active' : ''}`} aria-hidden={shown !== index}><span>FILM {String(index + 1).padStart(2, '0')} / 03</span><strong>{film.title}</strong><span>{film.english}</span></div>)}
-    <div className="home-hero__arrows"><button className="home-hero__arrow" aria-label="上一部影片" onClick={() => move(runtime.current.target - 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg></button><button className="home-hero__arrow" aria-label="下一部影片" onClick={() => move(runtime.current.target + 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" /></svg></button></div>
-    <div className="home-film__status" data-visible={state === 'loading'} role="status" aria-hidden={state !== 'loading'}><span className="home-film__spinner" aria-hidden="true" /><span>正在载入影片</span></div>
-    <div className="home-film__recovery" data-visible={needsRecovery} aria-hidden={!needsRecovery} inert={!needsRecovery} role="status"><p>{!backgroundVideo ? '影像已暂停' : state === 'blocked' ? '点击播放，开启影像' : '影片暂时无法播放'}</p><button onClick={recover}>{!backgroundVideo ? '继续影像' : state === 'blocked' ? '播放影片' : '重新播放'}</button>{backgroundVideo && <button onClick={() => move(runtime.current.target + 1)}>下一部</button>}</div>
-    <a href="#home-business" className="home-hero__scroll" aria-label="向下查看业务板块"><span aria-hidden="true">SCROLL DOWN</span><i className="home-hero__mouse" aria-hidden="true" /></a>
+    {films.map((film, index) => <div key={`${index}-${film.english}`} className={`home-film__caption${shown === index ? ' is-active' : ''}`} aria-hidden={shown !== index}><span>FILM {String(index + 1).padStart(2, '0')} / 03</span><strong>{film.title}</strong>{film.title.trim().toUpperCase() !== film.english.trim().toUpperCase() && <span>{film.english}</span>}</div>)}
+    <div className="home-hero__arrows"><button className="home-hero__arrow" aria-label={pick('上一部影片', 'Previous film')} onClick={() => move(runtime.current.target - 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg></button><button className="home-hero__arrow" aria-label={pick('下一部影片', 'Next film')} onClick={() => move(runtime.current.target + 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" /></svg></button></div>
+    <div className="home-film__status" data-visible={state === 'loading'} role="status" aria-hidden={state !== 'loading'}><span className="home-film__spinner" aria-hidden="true" /><span>{pick('正在载入影片', 'Loading film')}</span></div>
+    <div className="home-film__recovery" data-visible={needsRecovery} aria-hidden={!needsRecovery} inert={!needsRecovery} role="status"><p>{!backgroundVideo ? pick('影像已暂停', 'Playback paused') : state === 'blocked' ? pick('点击播放，开启影像', 'Click to play reel') : pick('影片暂时无法播放', 'Video temporarily unavailable')}</p><button onClick={recover}>{!backgroundVideo ? pick('继续影像', 'Resume') : state === 'blocked' ? pick('播放影片', 'Play') : pick('重新播放', 'Replay')}</button>{backgroundVideo && <button onClick={() => move(runtime.current.target + 1)}>{pick('下一部', 'Next')}</button>}</div>
+    <a href="#home-business" className="home-hero__scroll" aria-label={pick('向下查看业务板块', 'Scroll down to business segments')}><span aria-hidden="true">SCROLL DOWN</span><i className="home-hero__mouse" aria-hidden="true" /></a>
   </section>;
 }
