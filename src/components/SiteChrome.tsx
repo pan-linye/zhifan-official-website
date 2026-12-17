@@ -9,12 +9,13 @@ import { smoothScrollToTop } from './anchorScroll';
 import { useLanguage } from '../i18n/LanguageContext';
 import { markMediaFailedAndGetFallback, resolveMediaUrl, useMediaCacheConfig } from '../utils/ossMedia';
 
-type IconName = 'phone' | 'chat' | 'qr' | 'up' | 'menu' | 'close' | 'arrow';
+type IconName = 'phone' | 'mail' | 'chat' | 'qr' | 'up' | 'menu' | 'close' | 'arrow';
 const navigationDamping = 1.38;
 
 function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
     phone: <path d="M6.6 3h3l1.4 4.3-2 1.7a15 15 0 0 0 6 6l1.7-2L21 14.4v3c0 2-1.4 3.2-3.3 3C10 19.6 4.4 14 3.5 6.3 3.3 4.4 4.6 3 6.6 3Z" />,
+    mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 6 9 7 9-7" /></>,
     chat: <><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H8l-5 2 1.5-5A8.5 8.5 0 1 1 21 11.5Z" /><path d="M7 11h.1M12 11h.1M17 11h.1" /></>,
     qr: <><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM19 19h2v2h-2zM19 13v3M13 19v2M15 21h1M21 14h-1M13 13h2" /></>,
     up: <path d="m5 15 7-8 7 8Z" />,
@@ -78,7 +79,8 @@ function Brand({ light = false }: { light?: boolean }) {
 export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean; pathname?: string; hasBanner?: boolean }) {
   const { reduced } = useMotionPreference();
   const { locale, isEn, toggleLocale, pick } = useLanguage();
-  const { services, primaryServices, primaryPlatforms, works } = useSiteData();
+  const { site, services, primaryServices, primaryPlatforms, works } = useSiteData();
+  const { company } = site;
   const [scrolled, setScrolled] = useState(!hasBanner);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuReady, setMenuReady] = useState(false);
@@ -477,7 +479,10 @@ export function Header({ isHome, pathname, hasBanner = true }: { isHome: boolean
           <span className="chrome-lang-switch__sep" aria-hidden="true">/</span>
           <span className="chrome-lang-switch__item" data-active={isEn}>EN</span>
         </button>
-        <a className="chrome-header__phone" href="/message.html" aria-label={pick('开始合作', "Let's Talk")}><span>{pick('开始合作', "Let's Talk")}</span><Icon name="arrow" /></a>
+        {(company.phone || company.email) ? <div className="chrome-header__contact" aria-label={pick('商务联系', 'Business contact')}>
+          {company.phone && <a className="chrome-header__telephone" href={`tel:${company.phone.replace(/[^+\d]/g, '')}`} aria-label={pick(`电话咨询 ${company.phone}`, `Call ${company.phone}`)}><Icon name="phone" /><span>{company.phone}</span></a>}
+          {company.email && <a className="chrome-header__email" href={`mailto:${company.email}`} aria-label={pick(`商务邮箱 ${company.email}`, `Email ${company.email}`)}><Icon name="mail" /><span>{company.email}</span></a>}
+        </div> : <a className="chrome-header__phone" href="/message.html" aria-label={pick('开始合作', "Let's Talk")}><span>{pick('开始合作', "Let's Talk")}</span><Icon name="arrow" /></a>}
       </div>
       <button ref={menuRef} className="chrome-menu-button" aria-label={menuOpen ? pick('关闭导航', 'Close menu') : pick('打开导航', 'Open menu')} aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => { setMenuReady(true); setMenuOpen((current) => !current); }}><span className="chrome-menu-button__icon" aria-hidden="true"><span /><span /><span /></span></button>
     </div>
@@ -507,8 +512,10 @@ export function Footer() {
         <p>{company.tagline}</p>
         <p>{company.location}</p>
         {company.address && <p>{company.address}</p>}
-        {company.phone && <p><a href={`tel:${company.phone.replace(/[^+\d]/g, '')}`}>{pick('电话：', 'Tel: ')}{company.phone}</a></p>}
-        {company.email && <p><a href={`mailto:${company.email}`}>{pick('邮箱：', 'Email: ')}{company.email}</a></p>}
+        {(company.phone || company.email) && <div className="chrome-footer__channels">
+          {company.phone && <a className="chrome-footer__telephone" href={`tel:${company.phone.replace(/[^+\d]/g, '')}`}><span>{pick('联系电话', 'Phone')}</span><strong>{company.phone}</strong></a>}
+          {company.email && <a className="chrome-footer__email" href={`mailto:${company.email}`}><span>{pick('商务邮箱', 'Business email')}</span><strong>{company.email}</strong></a>}
+        </div>}
         {company.wechatQr && <div className="chrome-footer__qr-inline"><img src={footerQrSrc} alt={company.wechatLabel || pick('官方微信二维码', 'Official WeChat QR Code')} loading="lazy" width="96" height="96" onError={(e) => { const next = markMediaFailedAndGetFallback(e.currentTarget.currentSrc || footerQrSrc, company.wechatQr); if (next && e.currentTarget.src !== next) e.currentTarget.src = next; }} /><span>{company.wechatLabel || pick('扫码联系我们', 'Scan to connect')}</span></div>}
         <a className="chrome-footer__cta" href="/message.html">{pick('聊聊你的项目', 'Discuss Your Project')} <span aria-hidden="true">↗</span></a>
       </div>
@@ -592,6 +599,10 @@ export function ContactWidget() {
         <span>{company.wechatLabel || pick('扫码联系我们', 'Scan to connect')}</span>
       </div>}
     </div>}
-    <div className="chrome-mobile-contact"><a href="/">{pick('首页', 'Home')}</a><a href="/products_1/2.html">{pick('代表作品', 'Works')}</a><a href="/message.html"><Icon name="chat" />{pick('合作需求', 'Inquire')}</a></div>
+    <div className="chrome-mobile-contact" aria-label={pick('商务联系', 'Business contact')}>
+      {company.phone && <a className="chrome-mobile-contact__phone" href={`tel:${company.phone.replace(/[^+\d]/g, '')}`}><span><Icon name="phone" />{pick('电话咨询', 'Call us')}</span><strong>{company.phone}</strong></a>}
+      {company.email && <a className="chrome-mobile-contact__email" href={`mailto:${company.email}`}><span><Icon name="mail" />{pick('商务邮箱', 'Email us')}</span><strong>{company.email}</strong></a>}
+      {!company.phone && !company.email && <a href="/message.html"><Icon name="chat" />{pick('合作需求', 'Inquire')}</a>}
+    </div>
   </>;
 }
