@@ -862,12 +862,12 @@ export function ContactPage({ mode = 'contact' }: { mode?: 'contact' | 'message'
         <div className="company-contact-copy">
           <Heading english="LET'S CREATE">{company.name}</Heading>
           <p className="company-contact-location">{company.location} · {company.tagline}</p>
-          <p className="company-contact-lead">{pick('面向院校、城市与园区、企业和创作者，连接人才、内容、技术与发行资源。', 'Connecting talent, content, technology, and global distribution across universities, industry parks, enterprises, and creators.')}</p>
           {(company.address || company.phone || company.email) && <dl className="company-contact-details">
-            {company.address && <div><dt>{pick('办公地址', 'Office Address')}</dt><dd>{company.address}</dd></div>}
-            {company.phone && <div><dt>{pick('联系电话', 'Phone')}</dt><dd><a href={`tel:${company.phone.replace(/[^+\d]/g, '')}`}>{company.phone}</a></dd></div>}
-            {company.email && <div><dt>{pick('商务邮箱', 'Business Email')}</dt><dd><a href={`mailto:${company.email}`}>{company.email}</a></dd></div>}
+            {company.phone && <div className="company-contact-details__phone"><dt>{pick('联系电话', 'Phone')}</dt><dd><a href={`tel:${company.phone.replace(/[^+\d]/g, '')}`}>{company.phone}</a></dd></div>}
+            {company.email && <div className="company-contact-details__email"><dt>{pick('商务邮箱', 'Business Email')}</dt><dd><a href={`mailto:${company.email}`}>{company.email}</a></dd></div>}
+            {company.address && <div className="company-contact-details__address"><dt>{pick('办公地址', 'Office Address')}</dt><dd>{company.address}</dd></div>}
           </dl>}
+          <p className="company-contact-lead">{pick('面向院校、城市与园区、企业和创作者，连接人才、内容、技术与发行资源。', 'Connecting talent, content, technology, and global distribution across universities, industry parks, enterprises, and creators.')}</p>
           <ProjectLink />
         </div>
         <div className="company-contact-aside">
